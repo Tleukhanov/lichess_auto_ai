@@ -259,7 +259,7 @@ async function renderRegister(app) {
         <div class="form-grid">
           <label class="field field-wide">
             <span>Фамилия и имя <em>*</em></span>
-            <input type="text" name="name" required maxlength="80" placeholder="Тлеуханов Ералы" autocomplete="name">
+            <input type="text" name="name" required maxlength="80" placeholder="Фамилия и имя" autocomplete="name">
           </label>
           <label class="field">
             <span>Год рождения</span>
