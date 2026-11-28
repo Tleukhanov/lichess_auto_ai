@@ -56,7 +56,7 @@ def init(force: bool = False) -> None:
         if USE_PG:
             conn.execute(
                 """
-                CREATE TABLE IF NOT EXISTS registrations (
+                CREATE TABLE IF NOT EXISTS tournament_registrations (
                     id SERIAL PRIMARY KEY,
                     tournament_id TEXT NOT NULL,
                     name TEXT NOT NULL,
@@ -76,7 +76,7 @@ def init(force: bool = False) -> None:
         else:
             conn.execute(
                 """
-                CREATE TABLE IF NOT EXISTS registrations (
+                CREATE TABLE IF NOT EXISTS tournament_registrations (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     tournament_id TEXT NOT NULL,
                     name TEXT NOT NULL,
@@ -108,7 +108,7 @@ def create(data: dict) -> dict:
     ]
     values = [data.get(column) for column in columns]
     sql = (
-        f"INSERT INTO registrations ({', '.join(columns)}) "
+        f"INSERT INTO tournament_registrations ({', '.join(columns)}) "
         f"VALUES ({', '.join([PH] * len(columns))})"
     )
     conn = _connect()
@@ -118,7 +118,7 @@ def create(data: dict) -> dict:
         else:
             cursor = conn.execute(sql, values)
             row = conn.execute(
-                f"SELECT {COLUMNS} FROM registrations WHERE id = {PH}",
+                f"SELECT {COLUMNS} FROM tournament_registrations WHERE id = {PH}",
                 (cursor.lastrowid,),
             ).fetchone()
         conn.commit()
@@ -138,7 +138,7 @@ def list_by_status(status: str) -> list:
     conn = _connect()
     try:
         rows = conn.execute(
-            f"SELECT {COLUMNS} FROM registrations WHERE status = {PH} ORDER BY id",
+            f"SELECT {COLUMNS} FROM tournament_registrations WHERE status = {PH} ORDER BY id",
             (status,),
         ).fetchall()
     finally:
@@ -151,7 +151,7 @@ def get(reg_id: int) -> dict | None:
     conn = _connect()
     try:
         row = conn.execute(
-            f"SELECT {COLUMNS} FROM registrations WHERE id = {PH}", (reg_id,)
+            f"SELECT {COLUMNS} FROM tournament_registrations WHERE id = {PH}", (reg_id,)
         ).fetchone()
     finally:
         conn.close()
@@ -164,7 +164,7 @@ def get_by_nick(nick: str) -> dict | None:
     conn = _connect()
     try:
         row = conn.execute(
-            f"SELECT {COLUMNS} FROM registrations "
+            f"SELECT {COLUMNS} FROM tournament_registrations "
             f"WHERE lower(lichess_nick) = lower({PH}) ORDER BY id DESC LIMIT 1",
             (nick,),
         ).fetchone()
@@ -178,12 +178,12 @@ def set_status(reg_id: int, status: str) -> dict | None:
     conn = _connect()
     try:
         conn.execute(
-            f"UPDATE registrations SET status = {PH} WHERE id = {PH}",
+            f"UPDATE tournament_registrations SET status = {PH} WHERE id = {PH}",
             (status, reg_id),
         )
         conn.commit()
         row = conn.execute(
-            f"SELECT {COLUMNS} FROM registrations WHERE id = {PH}", (reg_id,)
+            f"SELECT {COLUMNS} FROM tournament_registrations WHERE id = {PH}", (reg_id,)
         ).fetchone()
     finally:
         conn.close()
