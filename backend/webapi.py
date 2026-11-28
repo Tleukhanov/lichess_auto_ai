@@ -125,7 +125,10 @@ def api_tournaments(limit: int = 20, past: bool = False):
                 "id": tournament["id"],
                 "name": tournament["name"],
                 "variant": tournament["variant"],
-                "clock": f"{tournament['clock_time'] or '?'}+{tournament['clock_inc'] or '?'}",
+                "clock": (
+                    f"{tournament['clock_time'] if tournament['clock_time'] is not None else '?'}"
+                    f"+{tournament['clock_inc'] if tournament['clock_inc'] is not None else '?'}"
+                ),
                 "starts_at": tournament["starts_at"],
                 "nb_players": tournament["nb_players"],
                 "is_need": bool(tournament["need"]),
