@@ -4,6 +4,7 @@
 Запуск из корня проекта:  python -m backend.webapi  (http://127.0.0.1:8001)
 """
 
+import logging
 import os
 import sqlite3
 import sys
@@ -11,11 +12,16 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from fastapi import FastAPI
+from fastapi import Body, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
+from backend import telegram
+from backend.db import registrations
 from backend.db.analytics import month_top
+from backend.lichess_auto.client import fetch_public_user
+from backend.tournament_config import ACTIVE_TOURNAMENT
 
 DB_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "db", "federation.db"
@@ -132,6 +138,122 @@ def api_tournaments(limit: int = 20, past: bool = False):
         )
     conn.close()
     return result
+
+
+# --- Регистрация на турнир ---
+
+try:
+    registrations.init()
+except Exception as error:  # noqa: BLE001 — сайт должен подняться и без БД
+    logging.warning("registrations init failed: %s", error)
+
+
+class RegistrationIn(BaseModel):
+    name: str
+    birth_year: int | None = None
+    gender: str | None = None
+    region: str
+    razryad: str | None = None
+    fide_id: str | None = None
+    lichess_nick: str
+
+
+@app.get("/api/tournament")
+def api_tournament():
+    """Активный турнир, на который идёт регистрация."""
+    return ACTIVE_TOURNAMENT
+
+
+@app.post("/api/registrations")
+def api_create_registration(payload: RegistrationIn):
+    """Принять заявку, подтянуть блиц с Lichess, отправить аппрув в Telegram."""
+    name = (payload.name or "").strip()
+    nick = (payload.lichess_nick or "").strip()
+    if not name or not nick:
+        raise HTTPException(status_code=400, detail="Имя и Lichess-ник обязательны")
+    if payload.region not in ACTIVE_TOURNAMENT["federations"]:
+        raise HTTPException(status_code=400, detail="Неверный регион")
+    if payload.birth_year is not None and not (1900 <= payload.birth_year <= datetime.now(timezone.utc).year):
+        raise HTTPException(status_code=400, detail="Некорректный год рождения")
+    user = fetch_public_user(nick)
+    if user is None:
+        raise HTTPException(status_code=400, detail="Lichess-аккаунт не найден")
+    canonical = user.get("id") or nick
+    perfs = user.get("perfs") or {}
+    blitz = (perfs.get("blitz") or {}).get("rating")
+    data = {
+        "tournament_id": ACTIVE_TOURNAMENT["id"],
+        "name": name,
+        "birth_year": payload.birth_year,
+        "gender": payload.gender,
+        "region": payload.region,
+        "razryad": payload.razryad,
+        "fide_id": payload.fide_id,
+        "lichess_nick": canonical,
+        "blitz_rating": blitz,
+        "status": "pending",
+        "created_at": registrations.now_iso(),
+    }
+    try:
+        reg = registrations.create(data)
+    except registrations.DuplicateRegistration:
+        raise HTTPException(status_code=409, detail="Этот Lichess-ник уже зарегистрирован")
+    telegram.send_approval(reg)
+    return {"ok": True, "id": reg["id"], "status": reg["status"]}
+
+
+@app.get("/api/registrations")
+def api_registrations():
+    """Одобренные участники — стартовый список. FIDE ID наружу не отдаём."""
+    items = registrations.list_by_status("approved")
+    current_year = datetime.now(timezone.utc).year
+    for item in items:
+        item["age"] = (current_year - item["birth_year"]) if item.get("birth_year") else None
+        item.pop("fide_id", None)
+    return items
+
+
+@app.get("/api/players/{nick}")
+def api_player(nick: str):
+    """Карточка игрока: Lichess-профиль + клубные рейтинги + заявка."""
+    conn = _db()
+    row = conn.execute(
+        "SELECT nick, rapid, blitz, bullet FROM members WHERE lower(nick) = lower(?)",
+        (nick,),
+    ).fetchone()
+    conn.close()
+    member = dict(row) if row else None
+    user = fetch_public_user(nick)
+    if user is None and member is None:
+        raise HTTPException(status_code=404, detail="Игрок не найден")
+    registration = registrations.get_by_nick(nick)
+    if registration:
+        registration.pop("fide_id", None)
+    perfs = (user or {}).get("perfs") or {}
+    canonical = (user or {}).get("id") or (member or {}).get("nick") or nick
+    return {
+        "nick": canonical,
+        "lichess_url": f"https://lichess.org/@/{canonical}",
+        "perfs": {
+            "blitz": (perfs.get("blitz") or {}).get("rating"),
+            "rapid": (perfs.get("rapid") or {}).get("rating"),
+            "bullet": (perfs.get("bullet") or {}).get("rating"),
+        },
+        "member": member,
+        "registration": registration,
+    }
+
+
+@app.post("/telegram/webhook")
+def api_telegram_webhook(
+    update: dict = Body(...),
+    x_telegram_bot_api_secret_token: str | None = Header(default=None),
+):
+    """Webhook Telegram: кнопки Одобрить/Отклонить."""
+    if telegram.WEBHOOK_SECRET and x_telegram_bot_api_secret_token != telegram.WEBHOOK_SECRET:
+        raise HTTPException(status_code=403, detail="forbidden")
+    telegram.handle_update(update)
+    return {"ok": True}
 
 
 if os.path.isdir(FRONTEND_DIR):

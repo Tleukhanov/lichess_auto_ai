@@ -19,3 +19,12 @@ def get_session() -> requests.Session:
     session = requests.Session()
     session.headers["Authorization"] = f"Bearer {token}"
     return session
+
+
+def fetch_public_user(username: str) -> dict | None:
+    """Публичный профиль Lichess по нику (без токена). None, если нет такого."""
+    response = requests.get(f"{BASE_URL}/api/user/{username}", timeout=20)
+    if response.status_code == 404:
+        return None
+    response.raise_for_status()
+    return response.json()

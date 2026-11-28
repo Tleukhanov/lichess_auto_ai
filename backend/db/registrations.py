@@ -1,0 +1,194 @@
+"""Регистрации на турнир: Postgres в проде, SQLite локально.
+
+DATABASE_URL (postgres://... или postgresql://...) -> psycopg.
+Пусто или sqlite:// -> локальный файл registrations.db (для разработки).
+
+Одна маленькая таблица, отдельно от аналитического federation.db: аналитика
+читается из закоммиченного снапшота, а регистрации обязаны переживать рестарты
+Heroku, поэтому живут в Postgres.
+"""
+
+import os
+import sqlite3
+from datetime import datetime, timezone
+
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+USE_PG = DATABASE_URL.startswith(("postgres://", "postgresql://"))
+
+DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "registrations.db")
+PH = "%s" if USE_PG else "?"
+
+COLUMNS = (
+    "id, tournament_id, name, birth_year, gender, region, razryad, "
+    "fide_id, lichess_nick, blitz_rating, status, created_at"
+)
+
+_initialized = False
+
+
+class DuplicateRegistration(Exception):
+    """Ник уже зарегистрирован на этот турнир."""
+
+
+def _pg_url() -> str:
+    if DATABASE_URL.startswith("postgres://"):
+        return "postgresql://" + DATABASE_URL[len("postgres://"):]
+    return DATABASE_URL
+
+
+def _connect():
+    if USE_PG:
+        import psycopg
+        from psycopg.rows import dict_row
+
+        return psycopg.connect(_pg_url(), row_factory=dict_row)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init(force: bool = False) -> None:
+    global _initialized
+    if _initialized and not force:
+        return
+    conn = _connect()
+    try:
+        if USE_PG:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS registrations (
+                    id SERIAL PRIMARY KEY,
+                    tournament_id TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    birth_year INTEGER,
+                    gender TEXT,
+                    region TEXT,
+                    razryad TEXT,
+                    fide_id TEXT,
+                    lichess_nick TEXT NOT NULL,
+                    blitz_rating INTEGER,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    created_at TEXT NOT NULL,
+                    UNIQUE (tournament_id, lichess_nick)
+                )
+                """
+            )
+        else:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS registrations (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    tournament_id TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    birth_year INTEGER,
+                    gender TEXT,
+                    region TEXT,
+                    razryad TEXT,
+                    fide_id TEXT,
+                    lichess_nick TEXT NOT NULL,
+                    blitz_rating INTEGER,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    created_at TEXT NOT NULL,
+                    UNIQUE (tournament_id, lichess_nick)
+                )
+                """
+            )
+        conn.commit()
+        _initialized = True
+    finally:
+        conn.close()
+
+
+def create(data: dict) -> dict:
+    """Вставить заявку. Бросает DuplicateRegistration при дубле ника."""
+    init()
+    columns = [
+        "tournament_id", "name", "birth_year", "gender", "region", "razryad",
+        "fide_id", "lichess_nick", "blitz_rating", "status", "created_at",
+    ]
+    values = [data.get(column) for column in columns]
+    sql = (
+        f"INSERT INTO registrations ({', '.join(columns)}) "
+        f"VALUES ({', '.join([PH] * len(columns))})"
+    )
+    conn = _connect()
+    try:
+        if USE_PG:
+            row = conn.execute(sql + f" RETURNING {COLUMNS}", values).fetchone()
+        else:
+            cursor = conn.execute(sql, values)
+            row = conn.execute(
+                f"SELECT {COLUMNS} FROM registrations WHERE id = {PH}",
+                (cursor.lastrowid,),
+            ).fetchone()
+        conn.commit()
+    except Exception as error:  # noqa: BLE001 — различаем дубль по тексту
+        conn.rollback()
+        text = str(error).lower()
+        if "unique" in text or "duplicate" in text:
+            raise DuplicateRegistration(data.get("lichess_nick")) from error
+        raise
+    finally:
+        conn.close()
+    return dict(row)
+
+
+def list_by_status(status: str) -> list:
+    init()
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            f"SELECT {COLUMNS} FROM registrations WHERE status = {PH} ORDER BY id",
+            (status,),
+        ).fetchall()
+    finally:
+        conn.close()
+    return [dict(row) for row in rows]
+
+
+def get(reg_id: int) -> dict | None:
+    init()
+    conn = _connect()
+    try:
+        row = conn.execute(
+            f"SELECT {COLUMNS} FROM registrations WHERE id = {PH}", (reg_id,)
+        ).fetchone()
+    finally:
+        conn.close()
+    return dict(row) if row else None
+
+
+def get_by_nick(nick: str) -> dict | None:
+    """Последняя заявка по нику Lichess (без учёта регистра)."""
+    init()
+    conn = _connect()
+    try:
+        row = conn.execute(
+            f"SELECT {COLUMNS} FROM registrations "
+            f"WHERE lower(lichess_nick) = lower({PH}) ORDER BY id DESC LIMIT 1",
+            (nick,),
+        ).fetchone()
+    finally:
+        conn.close()
+    return dict(row) if row else None
+
+
+def set_status(reg_id: int, status: str) -> dict | None:
+    init()
+    conn = _connect()
+    try:
+        conn.execute(
+            f"UPDATE registrations SET status = {PH} WHERE id = {PH}",
+            (status, reg_id),
+        )
+        conn.commit()
+        row = conn.execute(
+            f"SELECT {COLUMNS} FROM registrations WHERE id = {PH}", (reg_id,)
+        ).fetchone()
+    finally:
+        conn.close()
+    return dict(row) if row else None
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
