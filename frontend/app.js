@@ -258,8 +258,8 @@ async function renderRegister(app) {
       <form class="card form-card" id="reg-form">
         <div class="form-grid">
           <label class="field field-wide">
-            <span>Имя и фамилия <em>*</em></span>
-            <input type="text" name="name" required maxlength="80" placeholder="Иван Иванов" autocomplete="name">
+            <span>Фамилия и имя <em>*</em></span>
+            <input type="text" name="name" required maxlength="80" placeholder="Тлеуханов Ералы" autocomplete="name">
           </label>
           <label class="field">
             <span>Год рождения</span>
