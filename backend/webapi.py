@@ -227,6 +227,9 @@ def api_player(nick: str):
     if user is None and member is None:
         raise HTTPException(status_code=404, detail="Игрок не найден")
     registration = registrations.get_by_nick(nick)
+    # Наружу — только одобренные заявки. Pending/rejected не светим.
+    if registration and registration.get("status") != "approved":
+        registration = None
     if registration:
         registration.pop("fide_id", None)
     perfs = (user or {}).get("perfs") or {}
