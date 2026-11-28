@@ -161,6 +161,44 @@ class RegistrationIn(BaseModel):
     lichess_nick: str
 
 
+FIDE_TITLE_SCORE = {"gm": 100, "im": 95, "fm": 90, "cm": 85, "acm": 80, "afm": 80}
+
+
+def razryad_score(value) -> int:
+    """Вес разряда/титула: больше — сильнее. Неизвестное — ниже известных."""
+    if not value:
+        return 0
+    text = str(value).lower().replace(" ", "").replace(".", "").replace("-", "").strip()
+    if not text:
+        return 0
+    if text in FIDE_TITLE_SCORE:
+        return FIDE_TITLE_SCORE[text]
+    if "мсмк" in text:
+        return 75
+    if "кмс" in text:
+        return 65
+    if text in ("мс", "ms"):
+        return 70
+    if text.startswith(("iii", "3")):
+        return 50
+    if text.startswith(("ii", "2")):
+        return 55
+    if text.startswith(("i", "1")):
+        return 60
+    if text in ("б/р", "бр", "безразряда"):
+        return 10
+    return 20
+
+
+def startlist_sort_key(item: dict):
+    """Приоритет стартового списка: рейтинг ↓, разряд ↓, имя по алфавиту ↑."""
+    return (
+        -(item.get("blitz_rating") or 0),
+        -razryad_score(item.get("razryad")),
+        (item.get("name") or "").lower(),
+    )
+
+
 @app.get("/api/tournament")
 def api_tournament():
     """Активный турнир, на который идёт регистрация."""
@@ -213,6 +251,7 @@ def api_registrations():
     for item in items:
         item["age"] = (current_year - item["birth_year"]) if item.get("birth_year") else None
         item.pop("fide_id", None)
+    items.sort(key=startlist_sort_key)
     return items
 
 
