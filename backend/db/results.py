@@ -24,37 +24,50 @@ from backend.lichess_auto.client import BASE_URL, get_session
 load_dotenv()
 
 
-def snapshot_tournaments(session, username: str, conn: sqlite3.Connection) -> int:
-    """Upsert созданных турниров. Возвращает число обработанных."""
+def snapshot_tournaments(session, usernames, conn: sqlite3.Connection) -> int:
+    """Upsert турниров, созданных одним или несколькими аккаунтами.
+
+    usernames — строка или список. Дубликаты по id отбрасываются: у федерации
+    турниры создают и человек (tleukhanov), и бот (tleukhanov_bot).
+    Возвращает число обработанных (уникальных).
+    """
     from backend.lichess_auto.tournaments import list_my_upcoming
 
+    if isinstance(usernames, str):
+        usernames = [usernames]
+    seen: set = set()
     count = 0
-    for tournament in list_my_upcoming(session, username):
-        # В листинге variant — объект {key,...}, в одиночном виде — строка
-        variant = tournament.get("variant")
-        if isinstance(variant, dict):
-            variant = variant.get("key")
-        conn.execute(
-            """
-            INSERT INTO tournaments (id, name, variant, clock_time, clock_inc,
-                                     starts_at, finishes_at, nb_players)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET
-                name=excluded.name, nb_players=excluded.nb_players,
-                finishes_at=excluded.finishes_at
-            """,
-            (
-                tournament.get("id"),
-                tournament.get("fullName"),
-                variant,
-                (tournament.get("clock") or {}).get("limit", 0) // 60,
-                (tournament.get("clock") or {}).get("increment"),
-                tournament.get("startsAt"),
-                tournament.get("finishesAt"),
-                tournament.get("nbPlayers", 0),
-            ),
-        )
-        count += 1
+    for username in usernames:
+        for tournament in list_my_upcoming(session, username):
+            tournament_id = tournament.get("id")
+            if not tournament_id or tournament_id in seen:
+                continue
+            seen.add(tournament_id)
+            # В листинге variant — объект {key,...}, в одиночном виде — строка
+            variant = tournament.get("variant")
+            if isinstance(variant, dict):
+                variant = variant.get("key")
+            conn.execute(
+                """
+                INSERT INTO tournaments (id, name, variant, clock_time, clock_inc,
+                                         starts_at, finishes_at, nb_players)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    name=excluded.name, nb_players=excluded.nb_players,
+                    starts_at=excluded.starts_at, finishes_at=excluded.finishes_at
+                """,
+                (
+                    tournament_id,
+                    tournament.get("fullName"),
+                    variant,
+                    (tournament.get("clock") or {}).get("limit", 0) // 60,
+                    (tournament.get("clock") or {}).get("increment"),
+                    tournament.get("startsAt"),
+                    tournament.get("finishesAt"),
+                    tournament.get("nbPlayers", 0),
+                ),
+            )
+            count += 1
     conn.commit()
     return count
 
@@ -107,12 +120,21 @@ def import_results(session, tournament_id: str, conn: sqlite3.Connection) -> int
     return count
 
 
+def creators_from_env() -> list:
+    """Аккаунты, создающие турниры федерации (через запятую), из LICHESS_CREATORS.
+
+    Если не задано — только LICHESS_USERNAME (бот).
+    """
+    raw = os.environ.get("LICHESS_CREATORS") or os.environ["LICHESS_USERNAME"]
+    return [name.strip() for name in raw.split(",") if name.strip()]
+
+
 def main() -> None:
-    username = os.environ["LICHESS_USERNAME"]
+    creators = creators_from_env()
     session = get_session()
     conn = init_db()
-    tournaments = snapshot_tournaments(session, username, conn)
-    print(f"турниров в базе: {tournaments}")
+    tournaments = snapshot_tournaments(session, creators, conn)
+    print(f"турниров в базе: {tournaments} (создатели: {', '.join(creators)})")
     total_rows = 0
     for (tournament_id,) in conn.execute("SELECT id FROM tournaments"):
         rows = import_results(session, tournament_id, conn)
