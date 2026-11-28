@@ -1,0 +1,32 @@
+name: Deploy to Heroku
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: heroku-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history — Heroku rejects shallow pushes)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Deploy to Heroku
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+        run: |
+          if [ -z "$HEROKU_API_KEY" ]; then
+            echo "::error::HEROKU_API_KEY secret is not set"
+            exit 1
+          fi
+          echo "machine git.heroku.com login heroku password $HEROKU_API_KEY" > "$HOME/.netrc"
+          chmod 600 "$HOME/.netrc"
+          git remote add heroku https://git.heroku.com/chess-abay-online.git
+          git push heroku HEAD:main
