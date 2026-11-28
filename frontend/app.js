@@ -1,6 +1,6 @@
 // Federation Board — vanilla JS, те же классы что Chess Trainer (без разрыва).
 
-const state = { view: 'top', board: null, speed: 'overall' };
+const state = { view: 'top', board: null, speed: 'overall', year: null, month: null };
 
 // --- API ---
 
@@ -54,11 +54,29 @@ function setupNav() {
 // --- Вьюхи ---
 
 const SPEED_NAMES = { rapid: 'Рапид', blitz: 'Блиц', bullet: 'Пуля', overall: 'Общий' };
+const MONTH_NAMES = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+
+function shiftMonth(delta) {
+  let month = state.month + delta;
+  let year = state.year;
+  if (month < 1) { month = 12; year -= 1; }
+  if (month > 12) { month = 1; year += 1; }
+  state.year = year;
+  state.month = month;
+  state.board = null;
+  state.speed = 'overall';
+  render();
+}
 
 async function renderTop(app) {
   if (!state.board) {
+    if (!state.year || !state.month) {
+      const now = new Date();
+      state.year = now.getFullYear();
+      state.month = now.getMonth() + 1;
+    }
     try {
-      state.board = await api('/api/month');
+      state.board = await api(`/api/month?year=${state.year}&month=${state.month}`);
     } catch {
       app.innerHTML = '<div class="alert alert-error">Нет связи с API.</div>';
       return;
@@ -66,26 +84,31 @@ async function renderTop(app) {
   }
   const board = state.board;
   const speeds = ['overall', 'rapid', 'blitz', 'bullet'].filter((key) => (board[key] || []).length);
-  if (!speeds.length) {
-    app.innerHTML = '<div class="card"><div class="card-title">Топ месяца</div><p>В этом месяце пока пусто — играйте турниры!</p></div>';
-    return;
-  }
-  if (!board[state.speed] || !board[state.speed].length) state.speed = speeds[0];
+  if (!board[state.speed] || !board[state.speed].length) state.speed = speeds[0] || 'overall';
   const rows = (board[state.speed] || [])
     .map(([nick, points], i) => `<tr><td>${i + 1}</td><td>${nick}</td><td>${points}</td></tr>`)
     .join('');
   const tabs = speeds
     .map((key) => `<button class="btn btn-secondary${key === state.speed ? ' btn-active' : ''}" data-speed="${key}">${SPEED_NAMES[key]}</button>`)
     .join(' ');
+  const body = rows || '<tr><td colspan="3">В этом месяце турниров не было.</td></tr>';
   app.innerHTML = `
-    <h1>Топ месяца</h1>
+    <h1>Итоги</h1>
+    <div class="month-nav">
+      <button class="btn btn-secondary" data-shift="-1" aria-label="Предыдущий месяц">◀</button>
+      <strong>${MONTH_NAMES[state.month - 1]} ${state.year}</strong>
+      <button class="btn btn-secondary" data-shift="1" aria-label="Следующий месяц">▶</button>
+    </div>
     <p>${tabs}</p>
     <div class="card"><div class="table-wrap"><table>
       <thead><tr><th>#</th><th>Игрок</th><th>Очки</th></tr></thead>
-      <tbody>${rows}</tbody>
+      <tbody>${body}</tbody>
     </table></div></div>`;
   app.querySelectorAll('[data-speed]').forEach((btn) => {
     btn.addEventListener('click', () => { state.speed = btn.dataset.speed; render(); });
+  });
+  app.querySelectorAll('[data-shift]').forEach((btn) => {
+    btn.addEventListener('click', () => shiftMonth(Number(btn.dataset.shift)));
   });
 }
 

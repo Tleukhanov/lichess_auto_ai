@@ -98,12 +98,16 @@ def api_tournaments(limit: int = 20, past: bool = False):
             continue
         if not past and not is_future:
             continue
-        picked.append(tournament)
+        # Прошедшие турниры без соперников (тестовые/пустые) не показываем.
+        if past and (tournament["nb_players"] or 0) < 2:
+            continue
+        picked.append((moment, tournament))
+    # Сортировка по реальному времени (ISO и миллисы несравнимы строкой).
     if past:
-        picked.sort(key=lambda row: str(row["starts_at"]), reverse=True)
+        picked.sort(key=lambda item: item[0], reverse=True)
     else:
-        picked.sort(key=lambda row: (not row["need"], str(row["starts_at"])))
-    tournaments = picked[:limit]
+        picked.sort(key=lambda item: (not item[1]["need"], item[0]))
+    tournaments = [tournament for _, tournament in picked[:limit]]
     result = []
     for tournament in tournaments:
         top = conn.execute(
