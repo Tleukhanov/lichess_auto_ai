@@ -543,6 +543,7 @@ tbody tr:hover td { background: var(--surface-2); }
 }
 
 .form-card { padding: 26px; }
+.instruction-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 

@@ -219,6 +219,16 @@ async function renderTournament(app) {
         <a class="btn btn-ghost" href="#startlist">Стартовый список</a>
       </div>
     </section>
+    <section class="section">
+      <div class="card instruction-card">
+        <div class="card-header"><span class="card-title">Инструкция по регистрации</span></div>
+        <p class="form-hint">Пошаговая инструкция в PDF — скачайте и следуйте шагам.</p>
+        <div class="instruction-actions">
+          <a class="btn btn-secondary" href="instruction-ru.pdf" download>Скачать (русский)</a>
+          <a class="btn btn-secondary" href="instruction-kk.pdf" download>Скачать (казахский)</a>
+        </div>
+      </div>
+    </section>
     <section class="section" id="startlist">
       <div class="section-head">
         <h2>Стартовый список</h2>
@@ -254,6 +264,7 @@ async function renderRegister(app) {
           <li>Организатор рассмотрит её в Telegram.</li>
           <li>После одобрения вы появитесь в стартовом списке.</li>
         </ol>
+        <p class="form-hint">Сложности? <a href="instruction-ru.pdf" download>Скачать инструкцию (русский)</a> · <a href="instruction-kk.pdf" download>Скачать (казахский)</a></p>
       </div>
       <form class="card form-card" id="reg-form">
         <div class="form-grid">
