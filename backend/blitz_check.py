@@ -1,8 +1,8 @@
 """Валидатор блиц-партий участников.
 
-Если у игрока меньше 100 блиц-партий на Lichess:
-- ему автоматически уходит личное сообщение в Lichess;
-- организатору приходит уведомление в Telegram с телефоном и текстом сообщения.
+Если у игрока меньше 100 блиц-партий на Lichess — организатору в Telegram
+уходит запрос с кнопками «Отправить в Lichess / Не отправлять». Сообщение
+игроку уходит только после подтверждения организатора.
 
 Запускается автоматически при одобрении заявки (см. telegram.handle_update).
 """
@@ -19,8 +19,10 @@ LICHESS_URL = "https://lichess.org"
 SITE_URL = "https://chess-abay-online-384c3a381705.herokuapp.com/"
 
 MESSAGE_TEXT = (
-    "Здравствуйте! Вы зарегистрированы на турнир 6 декабря в 19:40. "
-    "До начала турнира нужно сыграть 100 блиц-партий на Lichess. "
+    "Здравствуйте! Вы зарегистрированы на турнир 6 декабря в 19:40.\n\n"
+    "Согласно положению о турнире (п. 10.2), к турниру допускаются только те, "
+    "кто сыграл 100 партий в режиме блиц.\n\n"
+    "Пожалуйста, сыграйте 100 блиц-партий на Lichess до начала турнира.\n\n"
     f"Подробности: {SITE_URL}"
 )
 
@@ -62,9 +64,9 @@ def send_lichess_message(nick: str, text: str) -> bool:
         return False
 
 
-def check_and_notify(reg: dict, dry_run: bool = False, force: bool = False) -> dict:
-    """Проверить блиц-партии; при <100 отправить сообщение и уведомить админа."""
-    from backend import telegram  # локальный импорт: избегаем цикла telegram -> blitz_check
+def request_admin_approval(reg: dict, force: bool = False) -> dict:
+    """При <100 блиц-партий отправить админу запрос с кнопками (не в Lichess)."""
+    from backend import telegram  # локально: избегаем цикла telegram -> blitz_check
 
     nick = reg.get("lichess_nick")
     games = fetch_blitz_games(nick)
@@ -81,15 +83,9 @@ def check_and_notify(reg: dict, dry_run: bool = False, force: bool = False) -> d
         result["action"] = "ok"
         return result
     if reg.get("blitz_notified_at") and not force:
-        result["action"] = "already_notified"
+        result["action"] = "already_requested"
         return result
-    result["action"] = "notify"
-    result["message"] = MESSAGE_TEXT
-    if dry_run:
-        return result
-    sent = send_lichess_message(nick, MESSAGE_TEXT)
-    result["sent"] = sent
-    if sent:
-        registrations.set_blitz_notified(reg["id"], registrations.now_iso())
-    telegram.notify_admin_blitz(reg, games, MIN_BLITZ_GAMES, MESSAGE_TEXT, sent)
+    telegram.send_blitz_approval_request(reg, games, MIN_BLITZ_GAMES, MESSAGE_TEXT)
+    registrations.set_blitz_notified(reg["id"], registrations.now_iso())
+    result["action"] = "requested"
     return result

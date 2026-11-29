@@ -105,8 +105,54 @@ def _edit_message(chat_id, message_id: int, text: str) -> None:
         logging.error("Telegram editMessage failed: %s", error)
 
 
+def send_blitz_approval_request(reg: dict, games: int, required: int, text: str) -> None:
+    """Запрос админу: отправить ли игроку сообщение в Lichess."""
+    if not enabled():
+        logging.warning("Telegram не настроен: блиц-запрос для %s", reg.get("lichess_nick"))
+        return
+    lines = [
+        "⚠️ Мало блиц-партий — нужно ваше решение",
+        f"Игрок: {reg.get('name')}",
+        f"Телефон: {reg.get('phone') or '—'}",
+        f"Lichess: {reg.get('lichess_nick')}",
+        f"Блиц-партий: {games} (нужно {required})",
+        f"Текст для Lichess: {text}",
+    ]
+    keyboard = {
+        "inline_keyboard": [[
+            {"text": "✅ Отправить в Lichess", "callback_data": f"blitz_send:{reg['id']}"},
+            {"text": "❌ Не отправлять", "callback_data": f"blitz_skip:{reg['id']}"},
+        ]]
+    }
+    try:
+        requests.post(
+            f"{API}/sendMessage",
+            json={"chat_id": ADMIN_CHAT_ID, "text": "\n".join(lines), "reply_markup": keyboard},
+            timeout=20,
+        ).raise_for_status()
+    except Exception as error:  # noqa: BLE001
+        logging.error("Telegram blitz request failed: %s", error)
+
+
+def _handle_blitz_decision(action: str, reg_id: int, callback: dict, message: dict, chat: dict) -> None:
+    reg = registrations.get(reg_id)
+    if not reg:
+        _answer_callback(callback.get("id", ""), "Заявка не найдена")
+        return
+    if action == "blitz_send":
+        from backend import blitz_check
+        sent = blitz_check.send_lichess_message(reg["lichess_nick"], blitz_check.MESSAGE_TEXT)
+        verdict = "✅ Отправлено в Lichess" if sent else "❌ Не удалось отправить"
+    else:
+        verdict = "⏭ Пропущено"
+    registrations.set_blitz_notified(reg_id, registrations.now_iso())
+    _answer_callback(callback.get("id", ""), verdict)
+    original = message.get("text") or ""
+    _edit_message(chat.get("id"), message.get("message_id"), f"{original}\n\n{verdict}")
+
+
 def handle_update(update: dict) -> None:
-    """Обработать callback_query от кнопок аппрува."""
+    """Обработать callback_query от кнопок."""
     callback = update.get("callback_query") or {}
     if not callback:
         return
@@ -116,8 +162,14 @@ def handle_update(update: dict) -> None:
         _answer_callback(callback.get("id", ""), "Нет доступа")
         return
     action, _, raw_id = (callback.get("data") or "").partition(":")
+    if not raw_id.isdigit():
+        _answer_callback(callback.get("id", ""), "Неизвестное действие")
+        return
+    if action in ("blitz_send", "blitz_skip"):
+        _handle_blitz_decision(action, int(raw_id), callback, message, chat)
+        return
     status = STATUS_LABELS.get(action)
-    if not status or not raw_id.isdigit():
+    if not status:
         _answer_callback(callback.get("id", ""), "Неизвестное действие")
         return
     reg = registrations.set_status(int(raw_id), status)
@@ -133,33 +185,9 @@ def handle_update(update: dict) -> None:
     if reg and status == "approved":
         try:
             from backend import blitz_check
-            blitz_check.check_and_notify(reg)
+            blitz_check.request_admin_approval(reg)
         except Exception as error:  # noqa: BLE001 — аппрув не должен падать
             logging.error("blitz check failed: %s", error)
-
-
-def notify_admin_blitz(reg: dict, games: int, required: int, text: str, sent: bool) -> None:
-    """Уведомить админа: у игрока мало блиц-партий."""
-    if not enabled():
-        logging.warning("Telegram не настроен: блиц-уведомление для %s", reg.get("lichess_nick"))
-        return
-    lines = [
-        "⚠️ Мало блиц-партий",
-        f"Игрок: {reg.get('name')}",
-        f"Телефон: {reg.get('phone') or '—'}",
-        f"Lichess: {reg.get('lichess_nick')}",
-        f"Блиц-партий: {games} (нужно {required})",
-        f"Сообщение: {text}",
-        f"Отправлено в Lichess: {'да' if sent else 'нет'}",
-    ]
-    try:
-        requests.post(
-            f"{API}/sendMessage",
-            json={"chat_id": ADMIN_CHAT_ID, "text": "\n".join(lines)},
-            timeout=20,
-        ).raise_for_status()
-    except Exception as error:  # noqa: BLE001
-        logging.error("Telegram blitz notice failed: %s", error)
 
 
 def set_webhook(public_url: str) -> None:
