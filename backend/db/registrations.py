@@ -20,7 +20,7 @@ PH = "%s" if USE_PG else "?"
 
 COLUMNS = (
     "id, tournament_id, name, birth_year, gender, region, razryad, "
-    "phone, fide_id, lichess_nick, blitz_rating, status, created_at"
+    "phone, fide_id, lichess_nick, blitz_rating, status, created_at, blitz_notified_at"
 )
 
 _initialized = False
@@ -88,6 +88,7 @@ def init(force: bool = False) -> None:
                     blitz_rating INTEGER,
                     status TEXT NOT NULL DEFAULT 'pending',
                     created_at TEXT NOT NULL,
+                    blitz_notified_at TEXT,
                     UNIQUE (tournament_id, lichess_nick)
                 )
                 """
@@ -109,11 +110,13 @@ def init(force: bool = False) -> None:
                     blitz_rating INTEGER,
                     status TEXT NOT NULL DEFAULT 'pending',
                     created_at TEXT NOT NULL,
+                    blitz_notified_at TEXT,
                     UNIQUE (tournament_id, lichess_nick)
                 )
                 """
             )
         _ensure_column(conn, "phone", "TEXT")
+        _ensure_column(conn, "blitz_notified_at", "TEXT")
         conn.commit()
         _initialized = True
     finally:
@@ -209,6 +212,19 @@ def set_status(reg_id: int, status: str) -> dict | None:
     finally:
         conn.close()
     return dict(row) if row else None
+
+
+def set_blitz_notified(reg_id: int, when: str) -> None:
+    init()
+    conn = _connect()
+    try:
+        conn.execute(
+            f"UPDATE tournament_registrations SET blitz_notified_at = {PH} WHERE id = {PH}",
+            (when, reg_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def now_iso() -> str:

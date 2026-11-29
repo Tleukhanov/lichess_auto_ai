@@ -130,6 +130,36 @@ def handle_update(update: dict) -> None:
             message.get("message_id"),
             f"{original}\n\n{verdict}",
         )
+    if reg and status == "approved":
+        try:
+            from backend import blitz_check
+            blitz_check.check_and_notify(reg)
+        except Exception as error:  # noqa: BLE001 — аппрув не должен падать
+            logging.error("blitz check failed: %s", error)
+
+
+def notify_admin_blitz(reg: dict, games: int, required: int, text: str, sent: bool) -> None:
+    """Уведомить админа: у игрока мало блиц-партий."""
+    if not enabled():
+        logging.warning("Telegram не настроен: блиц-уведомление для %s", reg.get("lichess_nick"))
+        return
+    lines = [
+        "⚠️ Мало блиц-партий",
+        f"Игрок: {reg.get('name')}",
+        f"Телефон: {reg.get('phone') or '—'}",
+        f"Lichess: {reg.get('lichess_nick')}",
+        f"Блиц-партий: {games} (нужно {required})",
+        f"Сообщение: {text}",
+        f"Отправлено в Lichess: {'да' if sent else 'нет'}",
+    ]
+    try:
+        requests.post(
+            f"{API}/sendMessage",
+            json={"chat_id": ADMIN_CHAT_ID, "text": "\n".join(lines)},
+            timeout=20,
+        ).raise_for_status()
+    except Exception as error:  # noqa: BLE001
+        logging.error("Telegram blitz notice failed: %s", error)
 
 
 def set_webhook(public_url: str) -> None:
