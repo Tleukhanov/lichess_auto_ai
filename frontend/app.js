@@ -75,8 +75,10 @@ const views = ['top', 'tournament', 'register', 'tournaments', 'activity'];
 function navigate(view) {
   if (!views.includes(view)) view = 'top';
   state.view = view;
+  // Регистрация — часть турнира: подсвечиваем вкладку «Турнир».
+  const activeView = view === 'register' ? 'tournament' : view;
   document.querySelectorAll('#nav a').forEach((link) => {
-    link.classList.toggle('active', link.dataset.view === view);
+    link.classList.toggle('active', link.dataset.view === activeView);
   });
   render();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -486,4 +488,4 @@ function render() {
 
 setupTheme();
 setupNav();
-navigate('top');
+navigate('tournament');
