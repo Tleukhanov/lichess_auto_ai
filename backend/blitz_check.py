@@ -9,6 +9,7 @@
 
 import logging
 import os
+import time
 
 import requests
 
@@ -45,23 +46,30 @@ def send_lichess_message(nick: str, text: str) -> bool:
     if not token:
         logging.warning("LICHESS_TOKEN не задан — сообщение %s не отправлено", nick)
         return False
-    try:
-        response = requests.post(
-            f"{LICHESS_URL}/inbox/{nick}",
-            headers={"Authorization": f"Bearer {token}"},
-            data={"text": text},
-            timeout=30,
-        )
-        if response.status_code != 200:
-            logging.warning(
-                "lichess message to %s failed: %s %s",
-                nick, response.status_code, response.text[:200],
+    for attempt in range(3):
+        try:
+            response = requests.post(
+                f"{LICHESS_URL}/inbox/{nick}",
+                headers={"Authorization": f"Bearer {token}"},
+                data={"text": text},
+                timeout=30,
             )
+        except Exception as error:  # noqa: BLE001
+            logging.error("lichess message to %s error: %s", nick, error)
             return False
-        return True
-    except Exception as error:  # noqa: BLE001
-        logging.error("lichess message to %s error: %s", nick, error)
+        if response.status_code == 200:
+            return True
+        if response.status_code == 429 and attempt < 2:
+            wait = 5 * (attempt + 1)
+            logging.warning("lichess rate limit for %s, retry in %ss", nick, wait)
+            time.sleep(wait)
+            continue
+        logging.warning(
+            "lichess message to %s failed: %s %s",
+            nick, response.status_code, response.text[:200],
+        )
         return False
+    return False
 
 
 def request_admin_approval(reg: dict, force: bool = False) -> dict:
