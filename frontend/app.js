@@ -299,8 +299,6 @@ async function renderRegister(app) {
               <option value="2 разряд">2 разряд</option>
               <option value="1 разряд">1 разряд</option>
               <option value="КМС">КМС</option>
-              <option value="МС">МС</option>
-              <option value="МСМК">МСМК</option>
             </select>
           </label>
           <label class="field field-wide">

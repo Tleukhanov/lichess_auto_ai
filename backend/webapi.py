@@ -175,7 +175,7 @@ class RegistrationIn(BaseModel):
     lichess_nick: str
 
 
-ALLOWED_RAZRYADS = ("б/р", "3 разряд", "2 разряд", "1 разряд", "КМС", "МС", "МСМК")
+ALLOWED_RAZRYADS = ("б/р", "3 разряд", "2 разряд", "1 разряд", "КМС")
 
 
 FIDE_TITLE_SCORE = {"gm": 100, "im": 95, "fm": 90, "cm": 85, "acm": 80, "afm": 80}
