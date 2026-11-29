@@ -34,6 +34,18 @@ FRONTEND_DIR = os.path.join(
 app = FastAPI(title="Federation Board")
 
 
+@app.middleware("http")
+async def cache_headers(request, call_next):
+    """HTML не кэшируем, JS/CSS ревалидируем — чтобы обновления доходили сразу."""
+    response = await call_next(request)
+    path = request.url.path
+    if path in ("/", "/index.html"):
+        response.headers["Cache-Control"] = "no-store"
+    elif path.endswith((".js", ".css")):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 def _db() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
