@@ -47,6 +47,10 @@ def _summary(reg: dict) -> str:
     lines.append(f"Lichess: {reg.get('lichess_nick')}")
     if reg.get("blitz_rating"):
         lines.append(f"Блиц-рейтинг: {reg['blitz_rating']}")
+    if reg.get("blitz_games") is not None:
+        games = reg["blitz_games"]
+        mark = " ⚠️ меньше 100" if games < 100 else " ✅"
+        lines.append(f"Блиц-партий: {games}{mark}")
     if reg.get("fide_id"):
         lines.append(f"FIDE ID: {reg['fide_id']}")
     lines.append(f"Заявка #{reg.get('id')}")
@@ -188,6 +192,12 @@ def handle_update(update: dict) -> None:
             blitz_check.request_admin_approval(reg)
         except Exception as error:  # noqa: BLE001 — аппрув не должен падать
             logging.error("blitz check failed: %s", error)
+    if reg and status == "rejected":
+        try:
+            from backend import blitz_check
+            blitz_check.send_rejection_message(reg)
+        except Exception as error:  # noqa: BLE001 — отказ не должен падать
+            logging.error("rejection message failed: %s", error)
 
 
 def set_webhook(public_url: str) -> None:

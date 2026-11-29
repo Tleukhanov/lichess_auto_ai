@@ -20,7 +20,7 @@ PH = "%s" if USE_PG else "?"
 
 COLUMNS = (
     "id, tournament_id, name, birth_year, gender, region, razryad, "
-    "phone, fide_id, lichess_nick, blitz_rating, status, created_at, blitz_notified_at"
+    "phone, fide_id, lichess_nick, blitz_rating, blitz_games, status, created_at, blitz_notified_at"
 )
 
 _initialized = False
@@ -86,6 +86,7 @@ def init(force: bool = False) -> None:
                     fide_id TEXT,
                     lichess_nick TEXT NOT NULL,
                     blitz_rating INTEGER,
+                    blitz_games INTEGER,
                     status TEXT NOT NULL DEFAULT 'pending',
                     created_at TEXT NOT NULL,
                     blitz_notified_at TEXT,
@@ -108,6 +109,7 @@ def init(force: bool = False) -> None:
                     fide_id TEXT,
                     lichess_nick TEXT NOT NULL,
                     blitz_rating INTEGER,
+                    blitz_games INTEGER,
                     status TEXT NOT NULL DEFAULT 'pending',
                     created_at TEXT NOT NULL,
                     blitz_notified_at TEXT,
@@ -117,6 +119,7 @@ def init(force: bool = False) -> None:
             )
         _ensure_column(conn, "phone", "TEXT")
         _ensure_column(conn, "blitz_notified_at", "TEXT")
+        _ensure_column(conn, "blitz_games", "INTEGER")
         conn.commit()
         _initialized = True
     finally:
@@ -128,7 +131,8 @@ def create(data: dict) -> dict:
     init()
     columns = [
         "tournament_id", "name", "birth_year", "gender", "region", "razryad",
-        "phone", "fide_id", "lichess_nick", "blitz_rating", "status", "created_at",
+        "phone", "fide_id", "lichess_nick", "blitz_rating", "blitz_games",
+        "status", "created_at",
     ]
     values = [data.get(column) for column in columns]
     sql = (

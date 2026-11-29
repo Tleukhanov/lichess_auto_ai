@@ -20,7 +20,7 @@ LICHESS_URL = "https://lichess.org"
 SITE_URL = "https://chess-abay-online-384c3a381705.herokuapp.com/"
 
 MESSAGE_TEXT = (
-    "Здравствуйте! Вы зарегистрированы на турнир 6 декабря в 19:40.\n\n"
+    "Здравствуйте! Вы зарегистрированы на турнир 6 декабря в 19:30.\n\n"
     "Согласно положению о турнире (п. 10.2), к турниру допускаются только те, "
     "кто сыграл 100 партий в режиме блиц.\n\n"
     "Пожалуйста, сыграйте 100 блиц-партий на Lichess до начала турнира.\n\n"
@@ -70,6 +70,22 @@ def send_lichess_message(nick: str, text: str) -> bool:
         )
         return False
     return False
+
+
+def _rejection_text(games) -> str:
+    if games is not None and games < MIN_BLITZ_GAMES:
+        return (
+            "Ваша заявка на турнир отклонена.\n\n"
+            f"Причина: у вас меньше {MIN_BLITZ_GAMES} блиц-партий ({games}/{MIN_BLITZ_GAMES}). "
+            "Для участия нужно сыграть 100 блиц-партий на Lichess.\n\n"
+            f"Подробности: {SITE_URL}"
+        )
+    return "Ваша заявка на турнир отклонена."
+
+
+def send_rejection_message(reg: dict) -> bool:
+    """Отправить игроку в Lichess причину отказа."""
+    return send_lichess_message(reg.get("lichess_nick"), _rejection_text(reg.get("blitz_games")))
 
 
 def request_admin_approval(reg: dict, force: bool = False) -> dict:

@@ -245,6 +245,7 @@ def api_create_registration(payload: RegistrationIn):
     canonical = user.get("id") or nick
     perfs = user.get("perfs") or {}
     blitz = (perfs.get("blitz") or {}).get("rating")
+    blitz_games = (perfs.get("blitz") or {}).get("games", 0)
     data = {
         "tournament_id": ACTIVE_TOURNAMENT["id"],
         "name": name,
@@ -256,6 +257,7 @@ def api_create_registration(payload: RegistrationIn):
         "fide_id": payload.fide_id,
         "lichess_nick": canonical,
         "blitz_rating": blitz,
+        "blitz_games": blitz_games,
         "status": "pending",
         "created_at": registrations.now_iso(),
     }
