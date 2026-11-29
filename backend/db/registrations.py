@@ -20,7 +20,7 @@ PH = "%s" if USE_PG else "?"
 
 COLUMNS = (
     "id, tournament_id, name, birth_year, gender, region, razryad, "
-    "fide_id, lichess_nick, blitz_rating, status, created_at"
+    "phone, fide_id, lichess_nick, blitz_rating, status, created_at"
 )
 
 _initialized = False
@@ -47,6 +47,24 @@ def _connect():
     return conn
 
 
+def _ensure_column(conn, name: str, ddl: str) -> None:
+    """Добавить колонку в существующую таблицу (миграция старой БД)."""
+    if USE_PG:
+        row = conn.execute(
+            "SELECT 1 FROM information_schema.columns "
+            "WHERE table_name = 'tournament_registrations' AND column_name = %s",
+            (name,),
+        ).fetchone()
+        exists = row is not None
+    else:
+        exists = any(
+            row[1] == name
+            for row in conn.execute("PRAGMA table_info(tournament_registrations)")
+        )
+    if not exists:
+        conn.execute(f"ALTER TABLE tournament_registrations ADD COLUMN {name} {ddl}")
+
+
 def init(force: bool = False) -> None:
     global _initialized
     if _initialized and not force:
@@ -64,6 +82,7 @@ def init(force: bool = False) -> None:
                     gender TEXT,
                     region TEXT,
                     razryad TEXT,
+                    phone TEXT,
                     fide_id TEXT,
                     lichess_nick TEXT NOT NULL,
                     blitz_rating INTEGER,
@@ -84,6 +103,7 @@ def init(force: bool = False) -> None:
                     gender TEXT,
                     region TEXT,
                     razryad TEXT,
+                    phone TEXT,
                     fide_id TEXT,
                     lichess_nick TEXT NOT NULL,
                     blitz_rating INTEGER,
@@ -93,6 +113,7 @@ def init(force: bool = False) -> None:
                 )
                 """
             )
+        _ensure_column(conn, "phone", "TEXT")
         conn.commit()
         _initialized = True
     finally:
@@ -104,7 +125,7 @@ def create(data: dict) -> dict:
     init()
     columns = [
         "tournament_id", "name", "birth_year", "gender", "region", "razryad",
-        "fide_id", "lichess_nick", "blitz_rating", "status", "created_at",
+        "phone", "fide_id", "lichess_nick", "blitz_rating", "status", "created_at",
     ]
     values = [data.get(column) for column in columns]
     sql = (

@@ -261,6 +261,10 @@ async function renderRegister(app) {
             <span>Фамилия и имя <em>*</em></span>
             <input type="text" name="name" required maxlength="80" placeholder="Фамилия и имя" autocomplete="name">
           </label>
+          <label class="field field-wide">
+            <span>Телефон <em>*</em></span>
+            <input type="tel" name="phone" required maxlength="20" placeholder="+7 700 000 00 00" autocomplete="tel">
+          </label>
           <label class="field">
             <span>Год рождения</span>
             <input type="number" name="birth_year" min="1900" max="2030" placeholder="2005">

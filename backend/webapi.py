@@ -6,6 +6,7 @@
 
 import logging
 import os
+import re
 import sqlite3
 import sys
 from datetime import datetime, timezone
@@ -156,6 +157,7 @@ class RegistrationIn(BaseModel):
     birth_year: int | None = None
     gender: str | None = None
     region: str
+    phone: str = ""
     razryad: str | None = None
     fide_id: str | None = None
     lichess_nick: str
@@ -216,6 +218,9 @@ def api_create_registration(payload: RegistrationIn):
         raise HTTPException(status_code=400, detail="Неверный регион")
     if payload.birth_year is not None and not (1900 <= payload.birth_year <= datetime.now(timezone.utc).year):
         raise HTTPException(status_code=400, detail="Некорректный год рождения")
+    phone = (payload.phone or "").strip()
+    if len(re.sub(r"\D", "", phone)) < 10:
+        raise HTTPException(status_code=400, detail="Укажите корректный номер телефона")
     user = fetch_public_user(nick)
     if user is None:
         raise HTTPException(status_code=400, detail="Lichess-аккаунт не найден")
@@ -229,6 +234,7 @@ def api_create_registration(payload: RegistrationIn):
         "gender": payload.gender,
         "region": payload.region,
         "razryad": payload.razryad,
+        "phone": phone,
         "fide_id": payload.fide_id,
         "lichess_nick": canonical,
         "blitz_rating": blitz,
@@ -251,6 +257,7 @@ def api_registrations():
     for item in items:
         item["age"] = (current_year - item["birth_year"]) if item.get("birth_year") else None
         item.pop("fide_id", None)
+        item.pop("phone", None)
     items.sort(key=startlist_sort_key)
     return items
 
@@ -274,6 +281,7 @@ def api_player(nick: str):
         registration = None
     if registration:
         registration.pop("fide_id", None)
+        registration.pop("phone", None)
     perfs = (user or {}).get("perfs") or {}
     canonical = (user or {}).get("id") or (member or {}).get("nick") or nick
     return {

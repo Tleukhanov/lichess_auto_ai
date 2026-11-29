@@ -34,6 +34,8 @@ def _summary(reg: dict) -> str:
         "🆕 Новая заявка на турнир",
         f"Имя: {reg.get('name')}",
     ]
+    if reg.get("phone"):
+        lines.append(f"Телефон: {reg['phone']}")
     if reg.get("birth_year"):
         lines.append(f"Год рождения: {reg['birth_year']}")
     if reg.get("gender"):
