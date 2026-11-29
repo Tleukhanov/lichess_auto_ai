@@ -170,9 +170,12 @@ class RegistrationIn(BaseModel):
     gender: str | None = None
     region: str
     phone: str = ""
-    razryad: str | None = None
+    razryad: str
     fide_id: str | None = None
     lichess_nick: str
+
+
+ALLOWED_RAZRYADS = ("б/р", "3 разряд", "2 разряд", "1 разряд", "КМС", "МС", "МСМК")
 
 
 FIDE_TITLE_SCORE = {"gm": 100, "im": 95, "fm": 90, "cm": 85, "acm": 80, "afm": 80}
@@ -233,6 +236,9 @@ def api_create_registration(payload: RegistrationIn):
     phone = (payload.phone or "").strip()
     if len(re.sub(r"\D", "", phone)) < 10:
         raise HTTPException(status_code=400, detail="Укажите корректный номер телефона")
+    razryad = (payload.razryad or "").strip()
+    if razryad not in ALLOWED_RAZRYADS:
+        raise HTTPException(status_code=400, detail="Выберите разряд")
     user = fetch_public_user(nick)
     if user is None:
         raise HTTPException(status_code=400, detail="Lichess-аккаунт не найден")
@@ -245,7 +251,7 @@ def api_create_registration(payload: RegistrationIn):
         "birth_year": payload.birth_year,
         "gender": payload.gender,
         "region": payload.region,
-        "razryad": payload.razryad,
+        "razryad": razryad,
         "phone": phone,
         "fide_id": payload.fide_id,
         "lichess_nick": canonical,

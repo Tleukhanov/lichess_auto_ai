@@ -291,8 +291,17 @@ async function renderRegister(app) {
             <select name="region" required><option value="ВКО">ВКО</option><option value="Абай">Абай</option></select>
           </label>
           <label class="field">
-            <span>Разряд</span>
-            <input type="text" name="razryad" maxlength="40" placeholder="б/р, III, II, I, КМС, МС">
+            <span>Разряд <em>*</em></span>
+            <select name="razryad" required>
+              <option value="" disabled selected>Выберите разряд</option>
+              <option value="б/р">б/р</option>
+              <option value="3 разряд">3 разряд</option>
+              <option value="2 разряд">2 разряд</option>
+              <option value="1 разряд">1 разряд</option>
+              <option value="КМС">КМС</option>
+              <option value="МС">МС</option>
+              <option value="МСМК">МСМК</option>
+            </select>
           </label>
           <label class="field field-wide">
             <span>Lichess ник <em>*</em></span>
