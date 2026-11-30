@@ -155,6 +155,52 @@ def _handle_blitz_decision(action: str, reg_id: int, callback: dict, message: di
     _edit_message(chat.get("id"), message.get("message_id"), f"{original}\n\n{verdict}")
 
 
+def send_reject_followup(reg: dict) -> None:
+    """После отказа — предложить отправить игроку сообщение с причиной."""
+    if not enabled():
+        logging.warning("Telegram не настроен: отказ для %s", reg.get("lichess_nick"))
+        return
+    from backend import blitz_check
+    lines = [
+        "❌ Заявка отклонена",
+        f"Игрок: {reg.get('name')} ({reg.get('lichess_nick')})",
+        f"Телефон: {reg.get('phone') or '—'}",
+    ]
+    if reg.get("blitz_games") is not None:
+        lines.append(f"Блиц-партий: {reg['blitz_games']} (нужно 100)")
+    lines += ["", "Текст для Lichess:", blitz_check.rejection_text(reg)]
+    keyboard = {
+        "inline_keyboard": [[
+            {"text": "📨 Отправить сообщение", "callback_data": f"reject_msg:{reg['id']}"},
+            {"text": "Без сообщения", "callback_data": f"reject_nomsg:{reg['id']}"},
+        ]]
+    }
+    try:
+        requests.post(
+            f"{API}/sendMessage",
+            json={"chat_id": ADMIN_CHAT_ID, "text": "\n".join(lines), "reply_markup": keyboard},
+            timeout=20,
+        ).raise_for_status()
+    except Exception as error:  # noqa: BLE001
+        logging.error("Telegram reject followup failed: %s", error)
+
+
+def _handle_reject_message(action: str, reg_id: int, callback: dict, message: dict, chat: dict) -> None:
+    reg = registrations.get(reg_id)
+    if not reg:
+        _answer_callback(callback.get("id", ""), "Заявка не найдена")
+        return
+    if action == "reject_msg":
+        from backend import blitz_check
+        sent = blitz_check.send_rejection_message(reg)
+        verdict = "📨 Отправлено" if sent else "❌ Не удалось отправить"
+    else:
+        verdict = "Без сообщения"
+    _answer_callback(callback.get("id", ""), verdict)
+    original = message.get("text") or ""
+    _edit_message(chat.get("id"), message.get("message_id"), f"{original}\n\n{verdict}")
+
+
 def handle_update(update: dict) -> None:
     """Обработать callback_query от кнопок."""
     callback = update.get("callback_query") or {}
@@ -171,6 +217,9 @@ def handle_update(update: dict) -> None:
         return
     if action in ("blitz_send", "blitz_skip"):
         _handle_blitz_decision(action, int(raw_id), callback, message, chat)
+        return
+    if action in ("reject_msg", "reject_nomsg"):
+        _handle_reject_message(action, int(raw_id), callback, message, chat)
         return
     status = STATUS_LABELS.get(action)
     if not status:
@@ -194,10 +243,9 @@ def handle_update(update: dict) -> None:
             logging.error("blitz check failed: %s", error)
     if reg and status == "rejected":
         try:
-            from backend import blitz_check
-            blitz_check.send_rejection_message(reg)
+            send_reject_followup(reg)
         except Exception as error:  # noqa: BLE001 — отказ не должен падать
-            logging.error("rejection message failed: %s", error)
+            logging.error("rejection followup failed: %s", error)
 
 
 def set_webhook(public_url: str) -> None:

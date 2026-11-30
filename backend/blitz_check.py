@@ -83,6 +83,10 @@ def _rejection_text(games) -> str:
     return "Ваша заявка на турнир отклонена."
 
 
+def rejection_text(reg: dict) -> str:
+    return _rejection_text(reg.get("blitz_games"))
+
+
 def send_rejection_message(reg: dict) -> bool:
     """Отправить игроку в Lichess причину отказа."""
     return send_lichess_message(reg.get("lichess_nick"), _rejection_text(reg.get("blitz_games")))
