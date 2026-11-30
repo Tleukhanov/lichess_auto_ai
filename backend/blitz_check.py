@@ -9,7 +9,6 @@
 
 import logging
 import os
-import time
 
 import requests
 
@@ -42,33 +41,36 @@ def fetch_blitz_games(nick: str):
 
 
 def send_lichess_message(nick: str, text: str) -> bool:
+    """Отправить личное сообщение в Lichess.
+
+    При 429 НЕ ретраим: у Lichess лимит ~20 сообщений новым адресатам за 24 часа,
+    и повторные попытки только расходуют его.
+    """
     token = os.environ.get("LICHESS_TOKEN", "").strip()
     if not token:
         logging.warning("LICHESS_TOKEN не задан — сообщение %s не отправлено", nick)
         return False
-    for attempt in range(3):
-        try:
-            response = requests.post(
-                f"{LICHESS_URL}/inbox/{nick}",
-                headers={"Authorization": f"Bearer {token}"},
-                data={"text": text},
-                timeout=30,
-            )
-        except Exception as error:  # noqa: BLE001
-            logging.error("lichess message to %s error: %s", nick, error)
-            return False
-        if response.status_code == 200:
-            return True
-        if response.status_code == 429 and attempt < 2:
-            wait = 5 * (attempt + 1)
-            logging.warning("lichess rate limit for %s, retry in %ss", nick, wait)
-            time.sleep(wait)
-            continue
+    try:
+        response = requests.post(
+            f"{LICHESS_URL}/inbox/{nick}",
+            headers={"Authorization": f"Bearer {token}"},
+            data={"text": text},
+            timeout=30,
+        )
+    except Exception as error:  # noqa: BLE001
+        logging.error("lichess message to %s error: %s", nick, error)
+        return False
+    if response.status_code == 200:
+        return True
+    if response.status_code == 429:
         logging.warning(
-            "lichess message to %s failed: %s %s",
-            nick, response.status_code, response.text[:200],
+            "lichess rate limit for %s — лимит сообщений исчерпан, повторите позже", nick
         )
         return False
+    logging.warning(
+        "lichess message to %s failed: %s %s",
+        nick, response.status_code, response.text[:200],
+    )
     return False
 
 
