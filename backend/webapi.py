@@ -246,6 +246,14 @@ def api_create_registration(payload: RegistrationIn):
     perfs = user.get("perfs") or {}
     blitz = (perfs.get("blitz") or {}).get("rating")
     blitz_games = (perfs.get("blitz") or {}).get("games", 0)
+    if blitz_games < 100:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Отказано. Причина: у вас нет 100 партий в режиме блиц (п. 10.2). "
+                "Для участия нужно сыграть 100 блиц-партий на Lichess и отправить заявку снова."
+            ),
+        )
     data = {
         "tournament_id": ACTIVE_TOURNAMENT["id"],
         "name": name,
