@@ -28,3 +28,12 @@ def fetch_public_user(username: str) -> dict | None:
         return None
     response.raise_for_status()
     return response.json()
+
+
+def fetch_perf_stats(username: str, perf: str = "blitz") -> dict | None:
+    """Статистика перфа: stat.count.all (всего) и stat.count.rated (рейтинговые)."""
+    response = requests.get(f"{BASE_URL}/api/user/{username}/perf/{perf}", timeout=20)
+    if response.status_code == 404:
+        return None
+    response.raise_for_status()
+    return response.json()

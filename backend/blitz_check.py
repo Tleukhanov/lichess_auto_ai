@@ -28,7 +28,17 @@ MESSAGE_TEXT = (
 
 
 def fetch_blitz_games(nick: str):
-    """Число блиц-партий на Lichess или None, если профиль недоступен."""
+    """Всего блиц-партий (рейтинговые + casual) или None, если профиль недоступен."""
+    try:
+        response = requests.get(f"{LICHESS_URL}/api/user/{nick}/perf/blitz", timeout=20)
+        if response.status_code == 200:
+            count = (response.json().get("stat") or {}).get("count") or {}
+            return count.get("all", 0)
+        if response.status_code == 404:
+            return None
+    except Exception as error:  # noqa: BLE001
+        logging.warning("blitz perf fetch failed for %s: %s", nick, error)
+    # фолбэк: рейтинговые партии из профиля
     try:
         response = requests.get(f"{LICHESS_URL}/api/user/{nick}", timeout=20)
         if response.status_code != 200:

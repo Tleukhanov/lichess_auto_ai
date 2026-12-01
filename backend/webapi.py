@@ -21,7 +21,7 @@ from pydantic import BaseModel
 from backend import telegram
 from backend.db import registrations
 from backend.db.analytics import month_top
-from backend.lichess_auto.client import fetch_public_user
+from backend.lichess_auto.client import fetch_perf_stats, fetch_public_user
 from backend.tournament_config import ACTIVE_TOURNAMENT
 
 DB_PATH = os.path.join(
@@ -245,7 +245,11 @@ def api_create_registration(payload: RegistrationIn):
     canonical = user.get("id") or nick
     perfs = user.get("perfs") or {}
     blitz = (perfs.get("blitz") or {}).get("rating")
-    blitz_games = (perfs.get("blitz") or {}).get("games", 0)
+    perf_stats = fetch_perf_stats(nick, "blitz") or {}
+    perf_count = (perf_stats.get("stat") or {}).get("count") or {}
+    blitz_games = perf_count.get("all")
+    if blitz_games is None:
+        blitz_games = (perfs.get("blitz") or {}).get("games", 0)
     if blitz_games < 100:
         raise HTTPException(
             status_code=400,
