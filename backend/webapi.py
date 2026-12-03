@@ -276,6 +276,12 @@ def api_create_registration(payload: RegistrationIn):
     try:
         reg = registrations.create(data)
     except registrations.DuplicateRegistration:
+        existing = registrations.get_by_nick(canonical)
+        if existing and existing.get("status") == "rejected":
+            reg = registrations.reopen_rejected(existing["id"], data)
+        else:
+            reg = None
+    if not reg:
         raise HTTPException(status_code=409, detail="Этот Lichess-ник уже зарегистрирован")
     telegram.send_approval(reg)
     return {"ok": True, "id": reg["id"], "status": reg["status"]}

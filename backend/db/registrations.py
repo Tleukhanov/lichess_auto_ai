@@ -161,6 +161,33 @@ def create(data: dict) -> dict:
     return dict(row)
 
 
+def reopen_rejected(reg_id: int, data: dict) -> dict | None:
+    """Переоткрыть отклонённую заявку: обновить данные и вернуть в pending."""
+    init()
+    conn = _connect()
+    try:
+        conn.execute(
+            f"""UPDATE tournament_registrations SET
+                name={PH}, birth_year={PH}, gender={PH}, region={PH}, razryad={PH},
+                phone={PH}, fide_id={PH}, lichess_nick={PH}, blitz_rating={PH},
+                blitz_games={PH}, status='pending', blitz_notified_at=NULL
+                WHERE id={PH} AND status='rejected'""",
+            (
+                data.get("name"), data.get("birth_year"), data.get("gender"),
+                data.get("region"), data.get("razryad"), data.get("phone"),
+                data.get("fide_id"), data.get("lichess_nick"),
+                data.get("blitz_rating"), data.get("blitz_games"), reg_id,
+            ),
+        )
+        conn.commit()
+        row = conn.execute(
+            f"SELECT {COLUMNS} FROM tournament_registrations WHERE id = {PH}", (reg_id,)
+        ).fetchone()
+    finally:
+        conn.close()
+    return dict(row) if row else None
+
+
 def list_by_status(status: str) -> list:
     init()
     conn = _connect()
