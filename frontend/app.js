@@ -180,13 +180,19 @@ async function renderTop(app) {
 
 // --- Турнир: стартовый список ---
 
+function joinedBadge(joined) {
+  if (joined === true) return ' <span class="badge badge-good" title="Зашёл в Lichess">✓</span>';
+  if (joined === false) return ' <span class="badge badge-neutral" title="Ещё не зашёл в Lichess">⏳</span>';
+  return '';
+}
+
 function startRow(player, num) {
   const nick = esc(player.lichess_nick);
   return `<tr class="${rankClass(num)}">
     <td class="rank-cell"><span class="rank-badge">${num}</span></td>
     <td>${esc(player.razryad || '—')}</td>
     <td><a href="#" class="player-link" data-player="${nick}">${esc(player.name)}</a></td>
-    <td><a href="https://lichess.org/@/${encodeURIComponent(player.lichess_nick)}" target="_blank" rel="noopener" class="nick-link">@${nick}</a></td>
+    <td><a href="https://lichess.org/@/${encodeURIComponent(player.lichess_nick)}" target="_blank" rel="noopener" class="nick-link">@${nick}</a>${joinedBadge(player.joined_lichess)}</td>
     <td class="col-num"><span class="rating">${player.blitz_rating ?? '—'}</span></td>
     <td>${genderLabel(player.gender)}</td>
     <td class="col-num">${player.age ?? '—'}</td>
@@ -205,6 +211,7 @@ async function renderTournament(app) {
   }
   const federations = (info.federations || []).join(' · ');
   const list = players.map((player, index) => startRow(player, index + 1)).join('');
+  const joinedCount = players.filter((player) => player.joined_lichess === true).length;
   const empty = `
     <div class="empty">
       <div class="empty-icon">♞</div>
@@ -242,7 +249,7 @@ async function renderTournament(app) {
     <section class="section" id="startlist">
       <div class="section-head">
         <h2>Стартовый список</h2>
-        <span class="section-count">${players.length} участник(ов)</span>
+        <span class="section-count">${players.length} участник(ов) · в Lichess: ${joinedCount}</span>
       </div>
       ${players.length
         ? `<div class="card startlist"><div class="table-wrap"><table>

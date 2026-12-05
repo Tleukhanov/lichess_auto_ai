@@ -37,3 +37,27 @@ def fetch_perf_stats(username: str, perf: str = "blitz") -> dict | None:
         return None
     response.raise_for_status()
     return response.json()
+
+
+def fetch_swiss_usernames(swiss_id: str) -> set | None:
+    """Ники участников Swiss (кто зашёл, включая до старта). None при ошибке."""
+    import json
+
+    try:
+        response = requests.get(f"{BASE_URL}/api/swiss/{swiss_id}/results", timeout=20)
+        if response.status_code != 200:
+            return None
+        names = set()
+        for line in response.iter_lines():
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            username = row.get("username")
+            if username:
+                names.add(username.lower())
+        return names
+    except Exception:  # noqa: BLE001
+        return None

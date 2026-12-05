@@ -246,6 +246,12 @@ def handle_update(update: dict) -> None:
             send_reject_followup(reg)
         except Exception as error:  # noqa: BLE001 — отказ не должен падать
             logging.error("rejection followup failed: %s", error)
+    if reg and status in ("approved", "rejected"):
+        try:
+            from backend import swiss_sync
+            swiss_sync.sync_allowlist()
+        except Exception as error:  # noqa: BLE001 — синк не должен ломать аппрув
+            logging.error("allowlist sync failed: %s", error)
 
 
 def set_webhook(public_url: str) -> None:

@@ -9,6 +9,7 @@ import os
 import re
 import sqlite3
 import sys
+import time
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -21,7 +22,7 @@ from pydantic import BaseModel
 from backend import telegram
 from backend.db import registrations
 from backend.db.analytics import month_top
-from backend.lichess_auto.client import fetch_perf_stats, fetch_public_user
+from backend.lichess_auto.client import fetch_perf_stats, fetch_public_user, fetch_swiss_usernames
 from backend.tournament_config import ACTIVE_TOURNAMENT
 
 DB_PATH = os.path.join(
@@ -50,6 +51,21 @@ def _db() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+_swiss_cache = {"id": None, "at": 0.0, "names": None}
+
+
+def _swiss_joined(swiss_id):
+    """Кто из участников уже зашёл в Lichess Swiss (кэш 60 секунд)."""
+    if not swiss_id:
+        return None
+    now = time.time()
+    if _swiss_cache["id"] == swiss_id and now - _swiss_cache["at"] < 60:
+        return _swiss_cache["names"]
+    names = fetch_swiss_usernames(swiss_id)
+    _swiss_cache.update({"id": swiss_id, "at": now, "names": names})
+    return names
 
 
 @app.get("/api/month")
@@ -293,11 +309,16 @@ def api_create_registration(payload: RegistrationIn):
 def api_registrations():
     """Одобренные участники — стартовый список. FIDE ID наружу не отдаём."""
     items = registrations.list_by_status("approved")
+    joined = _swiss_joined(ACTIVE_TOURNAMENT.get("lichess_id"))
     current_year = datetime.now(timezone.utc).year
     for item in items:
         item["age"] = (current_year - item["birth_year"]) if item.get("birth_year") else None
         item.pop("fide_id", None)
         item.pop("phone", None)
+        item["joined_lichess"] = (
+            (item.get("lichess_nick") or "").lower() in joined
+            if joined is not None else None
+        )
     items.sort(key=startlist_sort_key)
     return items
 
