@@ -218,13 +218,14 @@ async function renderTournament(app) {
       <div class="hero-meta">
         <span class="chip chip-strong">${esc(info.time_control)}</span>
         <span class="chip">${info.rounds} туров</span>
-        <span class="chip">${esc(formatDate(info.date))}</span>
+        <span class="chip">${esc(formatDate(info.date))}${info.time ? ', ' + esc(info.time) : ''}</span>
         <span class="chip chip-brass">${esc(federations)}</span>
       </div>
       <p class="hero-note">Заявки проходят модерацию: игрок появляется в стартовом списке только после одобрения организатора.</p>
       <div class="hero-actions">
         <button class="btn btn-primary" data-view="register">Зарегистрироваться</button>
         <a class="btn btn-ghost" href="#startlist">Стартовый список</a>
+        ${info.lichess_url ? `<a class="btn btn-ghost" href="${esc(info.lichess_url)}" target="_blank" rel="noopener">Турнир на Lichess</a>` : ''}
         <a class="btn btn-whatsapp" href="${WHATSAPP_URL}" target="_blank" rel="noopener">${waIcon(16)} Группа WhatsApp</a>
       </div>
     </section>
