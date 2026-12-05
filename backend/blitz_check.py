@@ -32,8 +32,12 @@ def fetch_blitz_games(nick: str):
     try:
         response = requests.get(f"{LICHESS_URL}/api/user/{nick}/perf/blitz", timeout=20)
         if response.status_code == 200:
-            count = (response.json().get("stat") or {}).get("count") or {}
-            return count.get("all", 0)
+            data = response.json()
+            count = (data.get("stat") or {}).get("count") or {}
+            games = count.get("all")
+            if not games:
+                games = (data.get("perf") or {}).get("nb")
+            return games or 0
         if response.status_code == 404:
             return None
     except Exception as error:  # noqa: BLE001
