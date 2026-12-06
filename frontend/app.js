@@ -461,6 +461,7 @@ async function openPlayer(nick) {
   const registration = data.registration || {};
   const perfs = data.perfs || {};
   const member = data.member || {};
+  const result = data.tournament_result || {};
   const blitz = perfs.blitz ?? member.blitz ?? registration.blitz_rating;
   const name = registration.name || data.nick;
   const overlay = document.createElement('div');
@@ -495,11 +496,12 @@ async function openPlayer(nick) {
           <div><dt>Пол</dt><dd>${genderLabel(registration.gender)}</dd></div>
           <div><dt>Разряд</dt><dd>${esc(registration.razryad || '—')}</dd></div>
           <div><dt>Регион</dt><dd>${esc(registration.region || '—')}</dd></div>
-          <div><dt>Перфоманс</dt><dd>0</dd></div>
-          <div><dt>Очки</dt><dd>0</dd></div>
-          <div><dt>Место</dt><dd>0</dd></div>
+          <div><dt>Перфоманс</dt><dd>${result.performance ?? '—'}</dd></div>
+          <div><dt>Очки</dt><dd>${result.points ?? '—'}</dd></div>
+          <div><dt>Место</dt><dd>${result.rank ?? '—'}</dd></div>
+          ${result.tie_break != null ? `<div><dt>Тай-брейк</dt><dd>${result.tie_break}</dd></div>` : ''}
         </dl>
-        <p class="form-hint">Перфоманс, очки и место появятся после турнира.</p>
+        <p class="form-hint">${result.rank ? 'Итоги предварительные — будет античитерская проверка. Призы выдаются только после неё.' : 'Перфоманс, очки и место появятся после турнира.'}</p>
       </div>
     </div>`;
   overlay.addEventListener('click', (event) => {

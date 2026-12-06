@@ -4,6 +4,7 @@
 Запуск из корня проекта:  python -m backend.webapi  (http://127.0.0.1:8001)
 """
 
+import json
 import logging
 import os
 import re
@@ -347,6 +348,28 @@ def api_player(nick: str):
         registration.pop("phone", None)
     perfs = (user or {}).get("perfs") or {}
     canonical = (user or {}).get("id") or (member or {}).get("nick") or nick
+    tournament_result = None
+    swiss_id = ACTIVE_TOURNAMENT.get("lichess_id")
+    if swiss_id:
+        conn = _db()
+        row = conn.execute(
+            "SELECT rank, score, rating_after, raw FROM results "
+            "WHERE tournament_id = ? AND lower(nick) = lower(?)",
+            (swiss_id, nick),
+        ).fetchone()
+        conn.close()
+        if row:
+            try:
+                raw = json.loads(row["raw"]) if row["raw"] else {}
+            except (ValueError, TypeError):
+                raw = {}
+            tournament_result = {
+                "rank": row["rank"],
+                "points": row["score"],
+                "performance": raw.get("performance"),
+                "tie_break": raw.get("tieBreak"),
+                "rating": raw.get("rating") or row["rating_after"],
+            }
     return {
         "nick": canonical,
         "lichess_url": f"https://lichess.org/@/{canonical}",
@@ -357,6 +380,7 @@ def api_player(nick: str):
         },
         "member": member,
         "registration": registration,
+        "tournament_result": tournament_result,
     }
 
 
