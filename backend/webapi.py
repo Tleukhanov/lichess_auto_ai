@@ -241,6 +241,8 @@ def api_tournament():
 @app.post("/api/registrations")
 def api_create_registration(payload: RegistrationIn):
     """Принять заявку, подтянуть блиц с Lichess, отправить аппрув в Telegram."""
+    if not ACTIVE_TOURNAMENT.get("registration_open", True):
+        raise HTTPException(status_code=403, detail="Регистрация на турнир закрыта")
     name = (payload.name or "").strip()
     nick = (payload.lichess_nick or "").strip()
     if not name or not nick:

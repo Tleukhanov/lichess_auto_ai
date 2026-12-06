@@ -14,4 +14,7 @@ ACTIVE_TOURNAMENT = {
     "federations": ["ВКО", "Абай"],
     "lichess_id": "EqcQcYYz",
     "lichess_url": "https://lichess.org/swiss/EqcQcYYz",
+    "registration_open": False,
+    "finished": True,
+    "note": "Турнир завершён. Итоги предварительные — будет античитерская проверка. Призы выдаются только после неё.",
 }

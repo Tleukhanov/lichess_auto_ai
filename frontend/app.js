@@ -153,6 +153,9 @@ async function renderTop(app) {
     .map((key) => `<button class="btn btn-secondary${key === state.speed ? ' btn-active' : ''}" data-speed="${key}">${SPEED_NAMES[key]}</button>`)
     .join('');
   const body = rows || '<tr><td colspan="3" class="center empty-cell">В этом месяце турниров не было.</td></tr>';
+  const prelimNote = (state.year === 2026 && state.month === 12)
+    ? '<div class="alert alert-warn">Итоги предварительные — будет античитерская проверка. Призы выдаются только после неё.</div>'
+    : '';
   app.innerHTML = `
     <div class="page-head">
       <div>
@@ -166,6 +169,7 @@ async function renderTop(app) {
       </div>
     </div>
     <div class="tabs">${tabs}</div>
+    ${prelimNote}
     <div class="card leaderboard"><div class="table-wrap"><table>
       <thead><tr><th class="rank-cell">#</th><th>Игрок</th><th class="col-num">Очки</th></tr></thead>
       <tbody>${body}</tbody>
@@ -212,15 +216,33 @@ async function renderTournament(app) {
   const federations = (info.federations || []).join(' · ');
   const list = players.map((player, index) => startRow(player, index + 1)).join('');
   const joinedCount = players.filter((player) => player.joined_lichess === true).length;
+  const closed = info.registration_open === false || info.finished === true;
   const empty = `
     <div class="empty">
       <div class="empty-icon">♞</div>
       <p>Пока никто не зарегистрирован.</p>
-      <button class="btn btn-primary" data-view="register">Стать первым</button>
     </div>`;
+  const registerAction = closed
+    ? '<button class="btn btn-primary" data-view="top">Смотреть итоги</button>'
+    : '<button class="btn btn-primary" data-view="register">Зарегистрироваться</button>';
+  const instruction = closed
+    ? ''
+    : `<section class="section">
+        <div class="card instruction-card">
+          <div class="card-header"><span class="card-title">Инструкция по регистрации</span></div>
+          <p class="form-hint">Пошаговая инструкция в PDF — скачайте и следуйте шагам.</p>
+          <div class="instruction-actions">
+            <a class="btn btn-secondary" href="instruction-ru.pdf" download>Скачать (русский)</a>
+            <a class="btn btn-secondary" href="instruction-kk.pdf" download>Скачать (казахский)</a>
+          </div>
+        </div>
+      </section>`;
+  const notice = closed
+    ? `<div class="alert alert-warn">${esc(info.note || 'Итоги предварительные — будет античитерская проверка. Призы выдаются только после неё.')}</div>`
+    : '';
   app.innerHTML = `
     <section class="hero">
-      <div class="hero-eyebrow">Предстоящий турнир</div>
+      <div class="hero-eyebrow">${closed ? 'Турнир завершён' : 'Предстоящий турнир'}</div>
       <h1 class="hero-title">${esc(info.name)}</h1>
       <div class="hero-meta">
         <span class="chip chip-strong">${esc(info.time_control)}</span>
@@ -228,28 +250,20 @@ async function renderTournament(app) {
         <span class="chip">${esc(formatDate(info.date))}${info.time ? ', ' + esc(info.time) : ''}</span>
         <span class="chip chip-brass">${esc(federations)}</span>
       </div>
-      <p class="hero-note">Заявки проходят модерацию: игрок появляется в стартовом списке только после одобрения организатора.</p>
+      <p class="hero-note">${closed ? esc(info.note || 'Турнир завершён.') : 'Заявки проходят модерацию: игрок появляется в стартовом списке только после одобрения организатора.'}</p>
       <div class="hero-actions">
-        <button class="btn btn-primary" data-view="register">Зарегистрироваться</button>
-        <a class="btn btn-ghost" href="#startlist">Стартовый список</a>
+        ${registerAction}
+        <a class="btn btn-ghost" href="#startlist">${closed ? 'Участники' : 'Стартовый список'}</a>
         ${info.lichess_url ? `<a class="btn btn-ghost" href="${esc(info.lichess_url)}" target="_blank" rel="noopener">Турнир на Lichess</a>` : ''}
         <a class="btn btn-whatsapp" href="${WHATSAPP_URL}" target="_blank" rel="noopener">${waIcon(16)} Группа WhatsApp</a>
       </div>
     </section>
-    <section class="section">
-      <div class="card instruction-card">
-        <div class="card-header"><span class="card-title">Инструкция по регистрации</span></div>
-        <p class="form-hint">Пошаговая инструкция в PDF — скачайте и следуйте шагам.</p>
-        <div class="instruction-actions">
-          <a class="btn btn-secondary" href="instruction-ru.pdf" download>Скачать (русский)</a>
-          <a class="btn btn-secondary" href="instruction-kk.pdf" download>Скачать (казахский)</a>
-        </div>
-      </div>
-    </section>
+    ${notice}
+    ${instruction}
     <section class="section" id="startlist">
       <div class="section-head">
-        <h2>Стартовый список</h2>
-        <span class="section-count">${players.length} участник(ов) · в Lichess: ${joinedCount}</span>
+        <h2>${closed ? 'Участники' : 'Стартовый список'}</h2>
+        <span class="section-count">${players.length} участник(ов)${closed ? '' : ` · в Lichess: ${joinedCount}`}</span>
       </div>
       ${players.length
         ? `<div class="card startlist"><div class="table-wrap"><table>
