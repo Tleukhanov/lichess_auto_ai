@@ -13,13 +13,34 @@ import os
 import requests
 
 from backend.db import registrations
+from backend.tournament_config import ACTIVE_TOURNAMENT
 
 MIN_BLITZ_GAMES = 100
 LICHESS_URL = "https://lichess.org"
 SITE_URL = "https://chess-abay-online-384c3a381705.herokuapp.com/"
 
+_MONTHS_GEN = (
+    "января", "февраля", "марта", "апреля", "мая", "июня",
+    "июля", "августа", "сентября", "октября", "ноября", "декабря",
+)
+
+
+def _tournament_when() -> str:
+    """Дата активного турнира по-русски: «на турнир 30 декабря в 19:30»."""
+    date_text = ACTIVE_TOURNAMENT.get("date") or ""
+    time_text = ACTIVE_TOURNAMENT.get("time") or ""
+    try:
+        _, month, day = (int(part) for part in date_text.split("-"))
+        when = f"на турнир {day} {_MONTHS_GEN[month - 1]}"
+        if time_text:
+            when += f" в {time_text}"
+        return when
+    except (ValueError, IndexError):
+        return "на ближайший турнир"
+
+
 MESSAGE_TEXT = (
-    "Здравствуйте! Вы зарегистрированы на турнир 6 декабря в 19:30.\n\n"
+    f"Здравствуйте! Вы зарегистрированы {_tournament_when()}.\n\n"
     "Согласно положению о турнире (п. 10.2), к турниру допускаются только те, "
     "кто сыграл 100 партий в режиме блиц.\n\n"
     "Пожалуйста, сыграйте 100 блиц-партий на Lichess до начала турнира.\n\n"

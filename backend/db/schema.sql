@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS tournaments (
     id          TEXT PRIMARY KEY,          -- id турнира Lichess (LsywNwNt)
     name        TEXT NOT NULL,
     variant     TEXT DEFAULT 'standard',
+    kind        TEXT DEFAULT 'arena',        -- arena | swiss
     clock_time  INTEGER,
     clock_inc   INTEGER,
     starts_at   TEXT,

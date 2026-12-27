@@ -117,9 +117,14 @@ def api_tournaments(limit: int = 20, past: bool = False):
         need_column = "COALESCE(is_need, 0)"
     except sqlite3.OperationalError:
         need_column = "0"  # старая БД без флага — считаем все обычными
+    try:
+        conn.execute("SELECT kind FROM tournaments LIMIT 1")
+        kind_column = "COALESCE(kind, 'arena')"
+    except sqlite3.OperationalError:
+        kind_column = "'arena'"  # старая БД без типа — считаем аренами
     rows = conn.execute(
         "SELECT id, name, variant, clock_time, clock_inc, starts_at, nb_players, "
-        f"({need_column}) AS need FROM tournaments"
+        f"({need_column}) AS need, ({kind_column}) AS kind FROM tournaments"
     ).fetchall()
     now = datetime.now(timezone.utc)
     picked = []
@@ -162,7 +167,11 @@ def api_tournaments(limit: int = 20, past: bool = False):
                 "starts_at": tournament["starts_at"],
                 "nb_players": tournament["nb_players"],
                 "is_need": bool(tournament["need"]),
-                "link": f"https://lichess.org/tournament/{tournament['id']}",
+                "link": (
+                    f"https://lichess.org/swiss/{tournament['id']}"
+                    if tournament["kind"] == "swiss"
+                    else f"https://lichess.org/tournament/{tournament['id']}"
+                ),
                 "top": [
                     {"nick": row["nick"], "rank": row["rank"], "score": row["score"]}
                     for row in top
@@ -297,7 +306,9 @@ def api_create_registration(payload: RegistrationIn):
     try:
         reg = registrations.create(data)
     except registrations.DuplicateRegistration:
-        existing = registrations.get_by_nick(canonical)
+        existing = registrations.get_by_nick(
+            canonical, tournament_id=ACTIVE_TOURNAMENT.get("id")
+        )
         if existing and existing.get("status") == "rejected":
             reg = registrations.reopen_rejected(existing["id"], data)
         else:
@@ -311,7 +322,9 @@ def api_create_registration(payload: RegistrationIn):
 @app.get("/api/registrations")
 def api_registrations():
     """Одобренные участники — стартовый список. FIDE ID наружу не отдаём."""
-    items = registrations.list_by_status("approved")
+    items = registrations.list_by_status(
+        "approved", tournament_id=ACTIVE_TOURNAMENT.get("id")
+    )
     joined = _swiss_joined(ACTIVE_TOURNAMENT.get("lichess_id"))
     current_year = datetime.now(timezone.utc).year
     for item in items:
@@ -339,37 +352,46 @@ def api_player(nick: str):
     user = fetch_public_user(nick)
     if user is None and member is None:
         raise HTTPException(status_code=404, detail="Игрок не найден")
-    registration = registrations.get_by_nick(nick)
     # Наружу — только одобренные заявки. Pending/rejected не светим.
-    if registration and registration.get("status") != "approved":
-        registration = None
+    # Берём последнюю одобренную: после старта нового турнира карточки
+    # участников прошлого турнира (архив/итоги) остаются заполненными.
+    registration = registrations.get_by_nick(nick, status="approved")
     if registration:
         registration.pop("fide_id", None)
         registration.pop("phone", None)
     perfs = (user or {}).get("perfs") or {}
     canonical = (user or {}).get("id") or (member or {}).get("nick") or nick
     tournament_result = None
+    conn = _db()
+    row = None
     swiss_id = ACTIVE_TOURNAMENT.get("lichess_id")
     if swiss_id:
-        conn = _db()
         row = conn.execute(
             "SELECT rank, score, rating_after, raw FROM results "
             "WHERE tournament_id = ? AND lower(nick) = lower(?)",
             (swiss_id, nick),
         ).fetchone()
-        conn.close()
-        if row:
-            try:
-                raw = json.loads(row["raw"]) if row["raw"] else {}
-            except (ValueError, TypeError):
-                raw = {}
-            tournament_result = {
-                "rank": row["rank"],
-                "points": row["score"],
-                "performance": raw.get("performance"),
-                "tie_break": raw.get("tieBreak"),
-                "rating": raw.get("rating") or row["rating_after"],
-            }
+    if row is None:
+        # Активный турнир ещё без результатов — показываем последний результат
+        # игрока из архива (например, Swiss от 6 декабря).
+        row = conn.execute(
+            "SELECT rank, score, rating_after, raw FROM results "
+            "WHERE lower(nick) = lower(?) ORDER BY rowid DESC LIMIT 1",
+            (nick,),
+        ).fetchone()
+    conn.close()
+    if row:
+        try:
+            raw = json.loads(row["raw"]) if row["raw"] else {}
+        except (ValueError, TypeError):
+            raw = {}
+        tournament_result = {
+            "rank": row["rank"],
+            "points": row["score"],
+            "performance": raw.get("performance"),
+            "tie_break": raw.get("tieBreak"),
+            "rating": raw.get("rating") or row["rating_after"],
+        }
     return {
         "nick": canonical,
         "lichess_url": f"https://lichess.org/@/{canonical}",

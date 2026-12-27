@@ -38,9 +38,16 @@ def sync_allowlist() -> dict:
         return {"ok": False, "reason": "no lichess_id"}
     nicks = [
         row["lichess_nick"]
-        for row in registrations.list_by_status("approved")
+        for row in registrations.list_by_status(
+            "approved", tournament_id=ACTIVE_TOURNAMENT.get("id")
+        )
         if row.get("lichess_nick")
     ]
+    # Lichess не принимает пустой allowList как «закрытый состав»: пока нет
+    # одобренных заявок, держим в списке аккаунт-организатор. Первое одобрение
+    # заменит его реальными участниками.
+    if not nicks:
+        nicks = [os.environ.get("LICHESS_USERNAME", "").strip() or "tleukhanov_bot"]
     limit, increment = _clock_seconds(ACTIVE_TOURNAMENT.get("time_control") or "5+0")
     data = {
         "name": ACTIVE_TOURNAMENT.get("name") or "Турнир",

@@ -5,16 +5,15 @@
 """
 
 ACTIVE_TOURNAMENT = {
-    "id": "charity-2026-12-06",
+    "id": "charity-2026-12-30",
     "name": "Открытый турнир",
-    "date": "2026-12-06",
+    "date": "2026-12-30",
     "time": "19:30",
     "time_control": "5+0",
     "rounds": 11,
     "federations": ["ВКО", "Абай"],
-    "lichess_id": "EqcQcYYz",
-    "lichess_url": "https://lichess.org/swiss/EqcQcYYz",
-    "registration_open": False,
-    "finished": True,
-    "note": "Турнир завершён. Итоги предварительные — будет античитерская проверка. Призы выдаются только после неё.",
+    "lichess_id": "FLZXb2Ds",
+    "lichess_url": "https://lichess.org/swiss/FLZXb2Ds",
+    "registration_open": True,
+    "finished": False,
 }

@@ -37,10 +37,11 @@ def sync_swiss(session, swiss_id: str, conn) -> int:
 
     conn.execute(
         """
-        INSERT INTO tournaments (id, name, variant, clock_time, clock_inc, starts_at, finishes_at, nb_players)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO tournaments (id, name, variant, kind, clock_time, clock_inc, starts_at, finishes_at, nb_players)
+        VALUES (?, ?, ?, 'swiss', ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
-            name=excluded.name, nb_players=excluded.nb_players, starts_at=excluded.starts_at
+            name=excluded.name, kind='swiss', nb_players=excluded.nb_players,
+            starts_at=excluded.starts_at
         """,
         (
             swiss_id,

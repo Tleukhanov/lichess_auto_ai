@@ -188,14 +188,17 @@ def reopen_rejected(reg_id: int, data: dict) -> dict | None:
     return dict(row) if row else None
 
 
-def list_by_status(status: str) -> list:
+def list_by_status(status: str, tournament_id: str | None = None) -> list:
     init()
     conn = _connect()
     try:
-        rows = conn.execute(
-            f"SELECT {COLUMNS} FROM tournament_registrations WHERE status = {PH} ORDER BY id",
-            (status,),
-        ).fetchall()
+        sql = f"SELECT {COLUMNS} FROM tournament_registrations WHERE status = {PH}"
+        params = [status]
+        if tournament_id:
+            sql += f" AND tournament_id = {PH}"
+            params.append(tournament_id)
+        sql += " ORDER BY id"
+        rows = conn.execute(sql, params).fetchall()
     finally:
         conn.close()
     return [dict(row) for row in rows]
@@ -213,16 +216,32 @@ def get(reg_id: int) -> dict | None:
     return dict(row) if row else None
 
 
-def get_by_nick(nick: str) -> dict | None:
-    """Последняя заявка по нику Lichess (без учёта регистра)."""
+def get_by_nick(
+    nick: str,
+    tournament_id: str | None = None,
+    status: str | None = None,
+) -> dict | None:
+    """Последняя заявка по нику Lichess (без учёта регистра).
+
+    tournament_id/status сужают выборку: стартовый список одного турнира
+    не должен видеть заявки прошлых турниров.
+    """
     init()
     conn = _connect()
     try:
-        row = conn.execute(
+        sql = (
             f"SELECT {COLUMNS} FROM tournament_registrations "
-            f"WHERE lower(lichess_nick) = lower({PH}) ORDER BY id DESC LIMIT 1",
-            (nick,),
-        ).fetchone()
+            f"WHERE lower(lichess_nick) = lower({PH})"
+        )
+        params = [nick]
+        if tournament_id:
+            sql += f" AND tournament_id = {PH}"
+            params.append(tournament_id)
+        if status:
+            sql += f" AND status = {PH}"
+            params.append(status)
+        sql += " ORDER BY id DESC LIMIT 1"
+        row = conn.execute(sql, params).fetchone()
     finally:
         conn.close()
     return dict(row) if row else None

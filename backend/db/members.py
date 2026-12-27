@@ -32,6 +32,10 @@ def init_db(path: str = DB_PATH) -> sqlite3.Connection:
     if fresh:
         with open(SCHEMA_PATH, encoding="utf-8") as schema_file:
             conn.executescript(schema_file.read())
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(tournaments)")}
+    if columns and "kind" not in columns:
+        conn.execute("ALTER TABLE tournaments ADD COLUMN kind TEXT DEFAULT 'arena'")
+        conn.commit()
     return conn
 
 
