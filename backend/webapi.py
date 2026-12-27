@@ -406,6 +406,16 @@ def api_player(nick: str):
     }
 
 
+@app.get("/api/_debug/player/{nick}")
+def api_debug_player(nick: str):
+    import traceback
+
+    try:
+        return api_player(nick)
+    except Exception:  # noqa: BLE001
+        return {"traceback": traceback.format_exc()}
+
+
 @app.post("/telegram/webhook")
 def api_telegram_webhook(
     update: dict = Body(...),
