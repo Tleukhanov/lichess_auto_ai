@@ -6,7 +6,7 @@
 
 ACTIVE_TOURNAMENT = {
     "id": "charity-2026-12-30",
-    "name": "Открытый турнир",
+    "name": "Новогодний турнир",
     "date": "2026-12-30",
     "time": "19:30",
     "time_control": "5+0",
