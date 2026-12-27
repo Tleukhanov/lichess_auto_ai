@@ -48,10 +48,19 @@ MESSAGE_TEXT = (
 )
 
 
+def _lichess_headers() -> dict:
+    token = os.environ.get("LICHESS_TOKEN", "").strip()
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
 def fetch_blitz_games(nick: str):
     """Всего блиц-партий (рейтинговые + casual) или None, если профиль недоступен."""
     try:
-        response = requests.get(f"{LICHESS_URL}/api/user/{nick}/perf/blitz", timeout=20)
+        response = requests.get(
+            f"{LICHESS_URL}/api/user/{nick}/perf/blitz",
+            headers=_lichess_headers(),
+            timeout=20,
+        )
         if response.status_code == 200:
             data = response.json()
             count = (data.get("stat") or {}).get("count") or {}
@@ -65,7 +74,11 @@ def fetch_blitz_games(nick: str):
         logging.warning("blitz perf fetch failed for %s: %s", nick, error)
     # фолбэк: рейтинговые партии из профиля
     try:
-        response = requests.get(f"{LICHESS_URL}/api/user/{nick}", timeout=20)
+        response = requests.get(
+            f"{LICHESS_URL}/api/user/{nick}",
+            headers=_lichess_headers(),
+            timeout=20,
+        )
         if response.status_code != 200:
             return None
         user = response.json()

@@ -267,13 +267,24 @@ def api_create_registration(payload: RegistrationIn):
     razryad = (payload.razryad or "").strip()
     if razryad not in ALLOWED_RAZRYADS:
         raise HTTPException(status_code=400, detail="Выберите разряд")
-    user = fetch_public_user(nick)
+    try:
+        user = fetch_public_user(nick)
+    except Exception as error:  # noqa: BLE001 — 429/сеть не должны давать 500
+        logging.warning("Lichess user fetch failed for %s: %s", nick, error)
+        raise HTTPException(
+            status_code=503,
+            detail="Lichess временно недоступен. Попробуйте отправить заявку через минуту.",
+        )
     if user is None:
         raise HTTPException(status_code=400, detail="Lichess-аккаунт не найден")
     canonical = user.get("id") or nick
     perfs = user.get("perfs") or {}
     blitz = (perfs.get("blitz") or {}).get("rating")
-    perf_stats = fetch_perf_stats(nick, "blitz") or {}
+    try:
+        perf_stats = fetch_perf_stats(nick, "blitz") or {}
+    except Exception as error:  # noqa: BLE001 — фолбэк на perfs.blitz.games
+        logging.warning("Lichess perf fetch failed for %s: %s", nick, error)
+        perf_stats = {}
     perf_count = (perf_stats.get("stat") or {}).get("count") or {}
     blitz_games = perf_count.get("all")
     if not blitz_games:
@@ -349,9 +360,6 @@ def api_player(nick: str):
     ).fetchone()
     conn.close()
     member = dict(row) if row else None
-    user = fetch_public_user(nick)
-    if user is None and member is None:
-        raise HTTPException(status_code=404, detail="Игрок не найден")
     # Наружу — только одобренные заявки. Pending/rejected не светим.
     # Берём последнюю одобренную: после старта нового турнира карточки
     # участников прошлого турнира (архив/итоги) остаются заполненными.
@@ -359,8 +367,20 @@ def api_player(nick: str):
     if registration:
         registration.pop("fide_id", None)
         registration.pop("phone", None)
+    try:
+        user = fetch_public_user(nick)
+    except Exception as error:  # noqa: BLE001 — Lichess 429 не должен ронять карточку
+        logging.warning("Lichess user fetch failed for %s: %s", nick, error)
+        user = None
+    if user is None and member is None and not registration:
+        raise HTTPException(status_code=404, detail="Игрок не найден")
     perfs = (user or {}).get("perfs") or {}
-    canonical = (user or {}).get("id") or (member or {}).get("nick") or nick
+    canonical = (
+        (user or {}).get("id")
+        or (member or {}).get("nick")
+        or (registration or {}).get("lichess_nick")
+        or nick
+    )
     tournament_result = None
     conn = _db()
     row = None
@@ -404,16 +424,6 @@ def api_player(nick: str):
         "registration": registration,
         "tournament_result": tournament_result,
     }
-
-
-@app.get("/api/_debug/player/{nick}")
-def api_debug_player(nick: str):
-    import traceback
-
-    try:
-        return api_player(nick)
-    except Exception:  # noqa: BLE001
-        return {"traceback": traceback.format_exc()}
 
 
 @app.post("/telegram/webhook")

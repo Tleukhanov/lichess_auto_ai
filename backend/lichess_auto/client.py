@@ -21,9 +21,17 @@ def get_session() -> requests.Session:
     return session
 
 
+def _auth_headers() -> dict:
+    """Токен (если задан) поднимает лимиты Lichess API; иначе анонимно."""
+    token = os.environ.get("LICHESS_TOKEN", "").strip()
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
 def fetch_public_user(username: str) -> dict | None:
-    """Публичный профиль Lichess по нику (без токена). None, если нет такого."""
-    response = requests.get(f"{BASE_URL}/api/user/{username}", timeout=20)
+    """Публичный профиль Lichess по нику. None, если нет такого."""
+    response = requests.get(
+        f"{BASE_URL}/api/user/{username}", headers=_auth_headers(), timeout=20
+    )
     if response.status_code == 404:
         return None
     response.raise_for_status()
@@ -32,7 +40,11 @@ def fetch_public_user(username: str) -> dict | None:
 
 def fetch_perf_stats(username: str, perf: str = "blitz") -> dict | None:
     """Статистика перфа: stat.count.all (всего) и stat.count.rated (рейтинговые)."""
-    response = requests.get(f"{BASE_URL}/api/user/{username}/perf/{perf}", timeout=20)
+    response = requests.get(
+        f"{BASE_URL}/api/user/{username}/perf/{perf}",
+        headers=_auth_headers(),
+        timeout=20,
+    )
     if response.status_code == 404:
         return None
     response.raise_for_status()
@@ -44,7 +56,11 @@ def fetch_swiss_usernames(swiss_id: str) -> set | None:
     import json
 
     try:
-        response = requests.get(f"{BASE_URL}/api/swiss/{swiss_id}/results", timeout=20)
+        response = requests.get(
+            f"{BASE_URL}/api/swiss/{swiss_id}/results",
+            headers=_auth_headers(),
+            timeout=20,
+        )
         if response.status_code != 200:
             return None
         names = set()
