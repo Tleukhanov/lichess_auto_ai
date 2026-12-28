@@ -23,7 +23,12 @@ from pydantic import BaseModel
 from backend import telegram
 from backend.db import registrations
 from backend.db.analytics import month_top
-from backend.lichess_auto.client import fetch_perf_stats, fetch_public_user, fetch_swiss_usernames
+from backend.lichess_auto.client import (
+    fetch_perf_stats,
+    fetch_public_user,
+    fetch_swiss_usernames,
+    is_banned,
+)
 from backend.tournament_config import ACTIVE_TOURNAMENT
 
 DB_PATH = os.path.join(
@@ -277,6 +282,14 @@ def api_create_registration(payload: RegistrationIn):
         )
     if user is None:
         raise HTTPException(status_code=400, detail="Lichess-аккаунт не найден")
+    if is_banned(user):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Аккаунт Lichess заблокирован за нарушение правил. "
+                "Заявка не может быть принята."
+            ),
+        )
     canonical = user.get("id") or nick
     perfs = user.get("perfs") or {}
     blitz = (perfs.get("blitz") or {}).get("rating")
@@ -424,6 +437,19 @@ def api_player(nick: str):
         "registration": registration,
         "tournament_result": tournament_result,
     }
+
+
+@app.post("/api/_admin/check-banned")
+def api_admin_check_banned(
+    apply: bool = True,
+    x_admin_token: str | None = Header(default=None),
+):
+    token = os.environ.get("LICHESS_TOKEN", "").strip()
+    if not token or x_admin_token != token:
+        raise HTTPException(status_code=403, detail="forbidden")
+    from backend.check_banned import run_check
+
+    return run_check(apply=apply)
 
 
 @app.post("/telegram/webhook")

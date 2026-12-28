@@ -225,6 +225,33 @@ def handle_update(update: dict) -> None:
     if not status:
         _answer_callback(callback.get("id", ""), "Неизвестное действие")
         return
+    if status == "approved":
+        pending = registrations.get(int(raw_id))
+        if pending and pending.get("lichess_nick"):
+            try:
+                from backend.lichess_auto.client import fetch_public_user, is_banned
+                user = fetch_public_user(pending["lichess_nick"])
+                if is_banned(user):
+                    reg = registrations.set_status(int(raw_id), "rejected")
+                    verdict = "❌ Отклонено: аккаунт Lichess заблокирован"
+                    _answer_callback(callback.get("id", ""), verdict)
+                    original = (message.get("text") or "").split("\n\n")[0]
+                    _edit_message(
+                        chat.get("id"),
+                        message.get("message_id"),
+                        f"{original}\n\n{verdict}",
+                    )
+                    try:
+                        from backend import swiss_sync
+                        swiss_sync.sync_allowlist()
+                    except Exception as error:  # noqa: BLE001
+                        logging.error("allowlist sync failed: %s", error)
+                    return
+            except Exception as error:  # noqa: BLE001 — не блокируем аппрув при сбое Lichess
+                logging.warning(
+                    "Lichess ban check failed for %s: %s",
+                    pending.get("lichess_nick"), error,
+                )
     reg = registrations.set_status(int(raw_id), status)
     verdict = VERDICT_TEXT[status]
     _answer_callback(callback.get("id", ""), verdict)

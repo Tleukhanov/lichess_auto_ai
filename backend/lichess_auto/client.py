@@ -38,6 +38,13 @@ def fetch_public_user(username: str) -> dict | None:
     return response.json()
 
 
+def is_banned(user: dict | None) -> bool:
+    """Lichess-аккаунт забанен/заблокирован (tosViolation или disabled)."""
+    if not user:
+        return False
+    return bool(user.get("tosViolation") or user.get("disabled"))
+
+
 def fetch_perf_stats(username: str, perf: str = "blitz") -> dict | None:
     """Статистика перфа: stat.count.all (всего) и stat.count.rated (рейтинговые)."""
     response = requests.get(
