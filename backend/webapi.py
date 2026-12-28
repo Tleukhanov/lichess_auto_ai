@@ -439,19 +439,6 @@ def api_player(nick: str):
     }
 
 
-@app.post("/api/_admin/check-banned")
-def api_admin_check_banned(
-    apply: bool = True,
-    x_admin_token: str | None = Header(default=None),
-):
-    token = os.environ.get("LICHESS_TOKEN", "").strip()
-    if not token or x_admin_token != token:
-        raise HTTPException(status_code=403, detail="forbidden")
-    from backend.check_banned import run_check
-
-    return run_check(apply=apply)
-
-
 @app.post("/telegram/webhook")
 def api_telegram_webhook(
     update: dict = Body(...),
