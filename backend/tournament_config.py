@@ -8,7 +8,7 @@ ACTIVE_TOURNAMENT = {
     "id": "charity-2026-12-30",
     "name": "Новогодний турнир",
     "date": "2026-12-30",
-    "time": "19:30",
+    "time": "21:00",
     "time_control": "5+0",
     "rounds": 11,
     "federations": ["ВКО", "Абай"],
