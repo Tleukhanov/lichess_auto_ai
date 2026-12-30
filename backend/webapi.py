@@ -439,37 +439,6 @@ def api_player(nick: str):
     }
 
 
-@app.get("/api/_admin/search-registrations")
-def api_admin_search_registrations(
-    q: str,
-    x_admin_token: str | None = Header(default=None),
-):
-    token = os.environ.get("LICHESS_TOKEN", "").strip()
-    if not token or x_admin_token != token:
-        raise HTTPException(status_code=403, detail="forbidden")
-    return registrations.search_all(q)
-
-
-@app.post("/api/_admin/reject-registration")
-def api_admin_reject_registration(
-    nick: str,
-    x_admin_token: str | None = Header(default=None),
-):
-    token = os.environ.get("LICHESS_TOKEN", "").strip()
-    if not token or x_admin_token != token:
-        raise HTTPException(status_code=403, detail="forbidden")
-    reg = registrations.get_by_nick(
-        nick, tournament_id=ACTIVE_TOURNAMENT.get("id")
-    )
-    if not reg:
-        raise HTTPException(status_code=404, detail="registration not found")
-    updated = registrations.set_status(reg["id"], "rejected")
-    from backend import swiss_sync
-
-    sync = swiss_sync.sync_allowlist()
-    return {"registration": updated, "sync": sync}
-
-
 @app.post("/telegram/webhook")
 def api_telegram_webhook(
     update: dict = Body(...),
