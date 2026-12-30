@@ -204,6 +204,23 @@ def list_by_status(status: str, tournament_id: str | None = None) -> list:
     return [dict(row) for row in rows]
 
 
+def search_all(query: str) -> list:
+    """Поиск по имени/нику среди всех заявок (для ручной админ-проверки)."""
+    init()
+    conn = _connect()
+    pattern = f"%{query.strip().lower()}%"
+    try:
+        rows = conn.execute(
+            f"SELECT {COLUMNS} FROM tournament_registrations "
+            f"WHERE lower(name) LIKE {PH} OR lower(lichess_nick) LIKE {PH} "
+            "ORDER BY id DESC",
+            (pattern, pattern),
+        ).fetchall()
+    finally:
+        conn.close()
+    return [dict(row) for row in rows]
+
+
 def get(reg_id: int) -> dict | None:
     init()
     conn = _connect()
