@@ -439,6 +439,17 @@ def api_player(nick: str):
     }
 
 
+@app.get("/api/_admin/search-registrations")
+def api_admin_search_registrations(
+    q: str,
+    x_admin_token: str | None = Header(default=None),
+):
+    token = os.environ.get("LICHESS_TOKEN", "").strip()
+    if not token or x_admin_token != token:
+        raise HTTPException(status_code=403, detail="forbidden")
+    return registrations.search_all(q)
+
+
 @app.post("/telegram/webhook")
 def api_telegram_webhook(
     update: dict = Body(...),
